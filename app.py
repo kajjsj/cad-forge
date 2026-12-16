@@ -9,19 +9,20 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 
 import config
-from cad.builder import build_model
+from designs import build_model, names as design_names
 from renderers.base import CameraPose, LightSetup, RenderRequest, build_renderer
 from scene.scene_builder import default_scene, write_scene_file
 
 
 def cmd_build(args) -> None:
     result = build_model(args.preset, args.params, args.out)
-    print(json.dumps({"glb": result.glb_path, "preset": result.preset}, indent=2))
+    print(json.dumps({"glb": result.glb_path, "preset": result.preset,
+                      "parts": result.parts}, indent=2))
 
 
 def cmd_render(args) -> None:
     built = build_model(args.preset, args.params)
-    scene = default_scene(built.glb_path, args.preset)
+    scene = default_scene(built.glb_path, args.preset, built.interior_lights)
     request = RenderRequest(
         model_path=scene["model_path"],
         output=args.output,
@@ -63,7 +64,8 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     def preset_args(p):
-        p.add_argument("--preset", default="default", help="house preset (default, cabin)")
+        p.add_argument("--preset", default="default",
+                       help=f"design: one of {', '.join(design_names())}")
         p.add_argument("--param", dest="params", action="append", default=[],
                        help="override, e.g. --param width=12")
 

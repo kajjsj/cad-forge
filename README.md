@@ -51,13 +51,22 @@ imported and displayed, not synthesized.
 ```
 cad-forge/
 ├── app.py                  CLI: build + view + render
-├── config.py               renderer switch + defaults
-├── cad/                    parametric builders (CadQuery) → glTF
-├── scene/                  scene description (camera, lights, output)
+├── config.py               renderer/browser switches + defaults
+├── designs/                💿 the CD slot: one file per design
+│   ├── __init__.py         auto-discovers designs; build_model lives here
+│   ├── default.py          gable house (params + palette + camera + build)
+│   ├── cabin.py            wood cabin
+│   └── modern.py           two-story cantilever house
+├── cad/shapes.py           shared exact-geometry recipes (gable, modern)
+├── scene/                  scene description (camera, lights, palette)
 ├── renderers/              headless renderers + Renderer protocol
 ├── viewer/                 Three.js browser display case
 └── output/                 generated models and renders (git-ignored)
 ```
+
+**Adding a design = adding one file to `designs/`** (params, palette, camera,
+a `build(p)` function) — the player auto-discovers it and `--preset <name>`
+just works. No existing file changes.
 
 ## Quickstart
 
@@ -65,7 +74,7 @@ cad-forge/
 pip install -r requirements.txt
 playwright install chromium
 
-python app.py build --preset default            # build house → output/house.glb
+python app.py build --preset default            # play a design → output/models/house.glb
 python app.py render --preset default           # headless render → output/renders/
 python app.py view --preset default             # serve interactive viewer
 ```
