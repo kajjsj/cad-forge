@@ -53,7 +53,7 @@ scene.add(sun);
 
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(200, 200),
-  new THREE.MeshStandardMaterial({ color: 0xb8c4b0, roughness: 0.95 })
+  new THREE.MeshStandardMaterial({ color: new THREE.Color(request.ground_color || '#7da05f'), roughness: 0.95 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.01;
@@ -79,6 +79,22 @@ radius = box.getSize(new THREE.Vector3()).length() / 2;
 model.traverse((o) => {
   if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
 });
+
+function applyMaterials(root, materials) {
+  if (!materials) return;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    let name = o.name;
+    let node = o.parent;
+    while (node && !materials[name]) { name = node.name; node = node.parent; }
+    const m = materials[name];
+    if (!m) return;
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.color), roughness: 0.85 });
+    if (m.opacity !== undefined && m.opacity < 1) { mat.transparent = true; mat.opacity = m.opacity; }
+    o.material = mat;
+  });
+}
+applyMaterials(model, request.materials);
 
 const target = new THREE.Vector3(center.x, center.y + (request.camera.target_z_offset || 0), center.z);
 

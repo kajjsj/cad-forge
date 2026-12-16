@@ -5,10 +5,37 @@ from pathlib import Path
 import config
 
 
-def default_scene(model_path: str) -> dict:
+PALETTES: dict[str, dict] = {
+    "default": {
+        "walls": {"color": "#e8dcc8"},
+        "roof": {"color": "#8b3a2f"},
+        "door": {"color": "#4a6b3a"},
+        "chimney": {"color": "#6b5b4f"},
+        "glass": {"color": "#aac6d8", "opacity": 0.45},
+    },
+    "cabin": {
+        "walls": {"color": "#8a5a33"},
+        "roof": {"color": "#3f4a3c"},
+        "door": {"color": "#5b3a24"},
+        "chimney": {"color": "#6f6f6f"},
+        "glass": {"color": "#aac6d8", "opacity": 0.45},
+    },
+}
+
+DEFAULT_PALETTE: dict = {
+    "walls": {"color": "#cfc8bd"},
+    "roof": {"color": "#8b3a2f"},
+    "door": {"color": "#4a6b3a"},
+    "chimney": {"color": "#6b5b4f"},
+    "glass": {"color": "#aac6d8", "opacity": 0.45},
+}
+
+
+def default_scene(model_path: str, preset: str = "default") -> dict:
     return {
         "model_path": str(model_path),
         "model_url": _model_url(model_path),
+        "preset": preset,
         "camera": {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0},
         "lights": {
             "hemisphere_intensity": 1.15,
@@ -17,8 +44,19 @@ def default_scene(model_path: str) -> dict:
             "sun_elevation_deg": 55.0,
             "background_color": "#dfe7ef",
         },
-        "ground": {"size": 60, "color": "#b8c4b0"},
+        "ground": {"size": 60, "color": "#7da05f"},
+        "materials": PALETTES.get(preset, DEFAULT_PALETTE),
     }
+
+
+def write_scene_file(model_path: str, preset: str = "default") -> tuple:
+    import json
+
+    scene = default_scene(model_path, preset)
+    out = config.OUTPUT_DIR / "scene.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(scene))
+    return str(out), _model_url(out)
 
 
 def _model_url(model_path: str) -> str:

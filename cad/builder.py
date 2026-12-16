@@ -45,13 +45,15 @@ class BuilderResult:
     glb_path: str
     preset: str
     params: dict
+    parts: list
 
 
 class CadQueryBuilder:
     """Exact CSG/B-REP modeling via OpenCascade (through CadQuery).
 
     Recipe: solid walls (box minus door and window cutouts) plus a gable
-    roof and optional chimney, exported to binary glTF (.glb) for display.
+    roof, optional chimney, door slab and window glass, exported to binary
+    glTF (.glb) as named parts so the scene can dress each one separately.
     """
 
     def build(self, preset: str = "default", params: dict | None = None,
@@ -59,54 +61,55 @@ class CadQueryBuilder:
         p = dict(PRESETS.get(preset, PRESETS["default"]))
         if params:
             p.update(params)
-        model = self._model(p)
-        out = self._export(model, out_path)
-        return BuilderResult(glb_path=str(out), preset=preset, params=p)
+        parts = self._parts(p)
+        out = self._export(parts, out_path)
+        return BuilderResult(glb_path=str(out), preset=preset, params=p, parts=list(parts))
 
-    def _model(self, p: dict) -> cq.Workplane:
+    def _parts(self, p: dict) -> dict[str, cq.Workplane]:
         w, d, h = p["width"], p["depth"], p["wall_height"]
-        model = cq.Workplane("XY").box(w, d, h, centered=(True, True, False))
+        walls = cq.Workplane("XY").box(w, d, h, centered=(True, True, False))
 
-        model = model.cut(self._door(p))
-        for win in self._windows(p):
-            model = model.cut(win)
-
-        model = model.union(self._roof(p))
-
-        if p.get("chimney"):
-            model = model.union(self._chimney(p))
-
-        return model
-
-    def _door(self, p: dict) -> cq.Workplane:
-        d = p["depth"]
-        return (
+        door_w, door_h = p["door_width"], p["door_height"]
+        walls = walls.cut(
             cq.Workplane("XY")
-            .box(p["door_width"], d + 0.4, p["door_height"], centered=(True, True, False))
-            .translate((0, 0, 0))
+            .box(door_w, d + 0.4, door_h, centered=(True, True, False))
         )
 
-    def _windows(self, p: dict) -> list[cq.Workplane]:
-        w, d = p["width"], p["depth"]
+        panes = []
         n = int(p["windows_front"])
         win_w, win_h, sill = p["window_width"], p["window_height"], p["window_sill"]
-        clear = p["door_width"] / 2 + win_w / 2 + 0.3
-        out = []
+        clear = door_w / 2 + win_w / 2 + 0.3
         for i in range(n):
             x = (i - (n - 1) / 2) * (w / (n + 1))
             if abs(x) < clear:
                 x = -w / 4 if x >= 0 else w / 4
-            out.append(
-                cq.Workplane("XY")
-                .box(win_w, 0.6, win_h, centered=(True, True, False))
-                .translate((x, -d / 2 - 0.1, sill))
-            )
-            out.append(
-                cq.Workplane("XY")
-                .box(win_w, 0.6, win_h, centered=(True, True, False))
-                .translate((x, d / 2 - 0.1, sill))
-            )
-        return out
+            for y in (-d / 2, d / 2):
+                walls = walls.cut(
+                    cq.Workplane("XY")
+                    .box(win_w, 0.6, win_h, centered=(True, True, False))
+                    .translate((x, y, sill))
+                )
+                pane = (
+                    cq.Workplane("XY")
+                    .box(win_w - 0.1, 0.1, win_h - 0.1, centered=(True, True, False))
+                    .translate((x, y + (0.1 if y < 0 else -0.1), sill + 0.05))
+                )
+                panes.append(pane)
+
+        parts: dict[str, cq.Workplane] = {"walls": walls, "roof": self._roof(p)}
+        if panes:
+            glass = panes[0]
+            for pane in panes[1:]:
+                glass = glass.union(pane)
+            parts["glass"] = glass
+        parts["door"] = (
+            cq.Workplane("XY")
+            .box(door_w - 0.08, 0.16, door_h - 0.04, centered=(True, True, False))
+            .translate((0, -d / 2 + 0.15, 0.02))
+        )
+        if p.get("chimney"):
+            parts["chimney"] = self._chimney(p)
+        return parts
 
     def _roof(self, p: dict) -> cq.Workplane:
         w, d, h = p["width"], p["depth"], p["wall_height"]
@@ -122,8 +125,7 @@ class CadQueryBuilder:
         )
         roof = profile.extrude(-(d + overhang))
         bb = roof.val().BoundingBox()
-        dy = -(bb.ymax + bb.ymin) / 2
-        return roof.translate((0, dy, 0))
+        return roof.translate((0, -(bb.ymax + bb.ymin) / 2, 0))
 
     def _chimney(self, p: dict) -> cq.Workplane:
         w, d, h = p["width"], p["depth"], p["wall_height"]
@@ -134,11 +136,12 @@ class CadQueryBuilder:
             .translate((w / 4, d / 4, 0))
         )
 
-    def _export(self, model: cq.Workplane, out_path: str | None) -> Path:
+    def _export(self, parts: dict[str, cq.Workplane], out_path: str | None) -> Path:
         out = Path(out_path) if out_path else config.MODELS_DIR / "house.glb"
         out.parent.mkdir(parents=True, exist_ok=True)
         assy = cq.Assembly(name="cad_forge_model")
-        assy.add(model, name="model")
+        for name, part in parts.items():
+            assy.add(part, name=name)
         try:
             assy.export(str(out))
         except AttributeError:

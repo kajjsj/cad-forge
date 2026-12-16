@@ -28,6 +28,8 @@ class RenderRequest:
     output: str = "png"
     camera: CameraPose = field(default_factory=CameraPose)
     lights: LightSetup = field(default_factory=LightSetup)
+    materials: dict = field(default_factory=dict)
+    ground_color: str = "#7da05f"
     width: int = 1280
     height: int = 720
     frames: int = 60
@@ -38,6 +40,8 @@ class RenderRequest:
             "output": self.output,
             "camera": asdict(self.camera),
             "lights": asdict(self.lights),
+            "materials": self.materials,
+            "ground_color": self.ground_color,
             "width": self.width,
             "height": self.height,
             "frames": self.frames,

@@ -11,7 +11,7 @@ from pathlib import Path
 import config
 from cad.builder import build_model
 from renderers.base import CameraPose, LightSetup, RenderRequest, build_renderer
-from scene.scene_builder import default_scene
+from scene.scene_builder import default_scene, write_scene_file
 
 
 def cmd_build(args) -> None:
@@ -21,12 +21,14 @@ def cmd_build(args) -> None:
 
 def cmd_render(args) -> None:
     built = build_model(args.preset, args.params)
-    scene = default_scene(built.glb_path)
+    scene = default_scene(built.glb_path, args.preset)
     request = RenderRequest(
         model_path=scene["model_path"],
         output=args.output,
         camera=CameraPose(**scene["camera"]),
         lights=LightSetup(**scene["lights"]),
+        materials=scene["materials"],
+        ground_color=scene["ground"]["color"],
         width=args.width,
         height=args.height,
         frames=args.frames,
@@ -43,11 +45,11 @@ def cmd_render(args) -> None:
 
 def cmd_view(args) -> None:
     built = build_model(args.preset, args.params)
-    scene = default_scene(built.glb_path)
+    scene_path, scene_url = write_scene_file(built.glb_path, args.preset)
     handler = partial(SimpleHTTPRequestHandler, directory=str(config.PROJECT_ROOT))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     port = server.server_address[1]
-    url = f"http://localhost:{port}/viewer/index.html?model={scene['model_url']}"
+    url = f"http://localhost:{port}/viewer/index.html?scene={scene_url}"
     print(f"Display case running: {url}")
     print("Press Ctrl+C to stop.")
     try:

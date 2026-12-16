@@ -30,9 +30,14 @@ Design rules:
 
 - One-way flow of truth: CAD (exact) → glTF (facets) → screen. The mesh is
   never edited; "change the model" always means re-running the recipe.
-- Swapping the renderer is one line in `config.py` (`RENDERER = "playwright"`).
-- The scene description (camera, lights, output settings) is plain data shared
-  by every renderer and the browser viewer.
+- The model exports as **named parts** (`walls`, `roof`, `door`, `glass`,
+  `chimney`); colors live in the scene description (`scene/scene_builder.py`
+  palettes), not in the CAD recipe — the brain builds, the scene dresses.
+- Swapping the renderer is one line in `config.py` (`RENDERER = "playwright"`);
+  the photo booth uses your installed Chrome via `BROWSER_CHANNEL = "chrome"`
+  (set to `None` to use Playwright's bundled Chromium instead).
+- The scene description (camera, lights, materials, output settings) is plain
+  data shared by every renderer and the browser viewer.
 
 ## Scope note
 
