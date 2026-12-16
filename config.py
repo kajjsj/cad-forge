@@ -2,6 +2,8 @@ from pathlib import Path
 
 RENDERER = "playwright"
 
+BROWSER_CHANNEL = "chrome"
+
 PROJECT_ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = PROJECT_ROOT / "output"
 MODELS_DIR = OUTPUT_DIR / "models"

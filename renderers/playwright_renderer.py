@@ -32,17 +32,30 @@ class PlaywrightRenderer:
         self._browser = None
 
     def setup(self) -> None:
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import sync_playwright, Error as PlaywrightError
 
         self._pw = sync_playwright().start()
-        self._browser = self._pw.chromium.launch(
-            headless=True,
-            args=[
+        launch_kwargs = {
+            "headless": True,
+            "args": [
                 "--use-gl=angle",
                 "--use-angle=swiftshader",
                 "--enable-unsafe-swiftshader",
             ],
-        )
+        }
+        channel = getattr(config, "BROWSER_CHANNEL", None)
+        if channel:
+            launch_kwargs["channel"] = channel
+        try:
+            self._browser = self._pw.chromium.launch(**launch_kwargs)
+        except PlaywrightError as e:
+            if channel and ("executable" in str(e).lower() or "not found" in str(e).lower()):
+                raise SystemExit(
+                    f"BROWSER_CHANNEL = {channel!r} in config.py, but that browser was not found. "
+                    f"Install Google {channel.capitalize()}, or set BROWSER_CHANNEL = None "
+                    "in config.py and run: playwright install chromium"
+                ) from e
+            raise
         self._start_server()
 
     def render(self, request: RenderRequest) -> RenderResult:
