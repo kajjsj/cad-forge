@@ -12,6 +12,8 @@ PALETTES: dict[str, dict] = {
         "door": {"color": "#4a6b3a"},
         "chimney": {"color": "#6b5b4f"},
         "glass": {"color": "#aac6d8", "opacity": 0.45},
+        "interior": {"color": "#efe9df"},
+        "floor": {"color": "#9b7653"},
     },
     "cabin": {
         "walls": {"color": "#8a5a33"},
@@ -19,6 +21,8 @@ PALETTES: dict[str, dict] = {
         "door": {"color": "#5b3a24"},
         "chimney": {"color": "#6f6f6f"},
         "glass": {"color": "#aac6d8", "opacity": 0.45},
+        "interior": {"color": "#d9c9ae"},
+        "floor": {"color": "#6f4e2d"},
     },
 }
 
@@ -28,10 +32,13 @@ DEFAULT_PALETTE: dict = {
     "door": {"color": "#4a6b3a"},
     "chimney": {"color": "#6b5b4f"},
     "glass": {"color": "#aac6d8", "opacity": 0.45},
+    "interior": {"color": "#efe9df"},
+    "floor": {"color": "#9b7653"},
 }
 
 
-def default_scene(model_path: str, preset: str = "default") -> dict:
+def default_scene(model_path: str, preset: str = "default",
+                  interior_lights: list | None = None) -> dict:
     return {
         "model_path": str(model_path),
         "model_url": _model_url(model_path),
@@ -46,13 +53,15 @@ def default_scene(model_path: str, preset: str = "default") -> dict:
         },
         "ground": {"size": 60, "color": "#7da05f"},
         "materials": PALETTES.get(preset, DEFAULT_PALETTE),
+        "interior_lights": interior_lights or [],
     }
 
 
-def write_scene_file(model_path: str, preset: str = "default") -> tuple:
+def write_scene_file(model_path: str, preset: str = "default",
+                     interior_lights: list | None = None) -> tuple:
     import json
 
-    scene = default_scene(model_path, preset)
+    scene = default_scene(model_path, preset, interior_lights)
     out = config.OUTPUT_DIR / "scene.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(scene))

@@ -11,6 +11,11 @@
     font: 13px/1.4 system-ui, sans-serif; color: #fff;
     background: rgba(0,0,0,0.55); padding: 8px 12px; border-radius: 8px;
   }
+  #cut {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
+    font: 13px system-ui, sans-serif; color: #fff;
+    background: rgba(0,0,0,0.55); padding: 8px 14px; border-radius: 8px;
+  }
 </style>
 <script type="importmap">
 {
@@ -23,6 +28,7 @@
 </head>
 <body>
 <div id="hud">cad-forge — drag to orbit · scroll to zoom · right-drag to pan</div>
+<div id="cut">Cutaway <input id="cutRange" type="range" min="0" max="100" value="0"></div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -36,6 +42,9 @@ const modelUrl = (cfg && cfg.model_url) || params.get('model') || '/output/model
 const lights = (cfg && cfg.lights) || {};
 const groundColor = (cfg && cfg.ground && cfg.ground.color) || '#7da05f';
 const materials = cfg && cfg.materials;
+const interiorLights = (cfg && cfg.interior_lights) || [];
+
+const cutPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(lights.background_color || '#dfe7ef');
@@ -43,6 +52,7 @@ scene.background = new THREE.Color(lights.background_color || '#dfe7ef');
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 1000);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.localClippingEnabled = true;
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(devicePixelRatio);
 renderer.shadowMap.enabled = true;
@@ -50,6 +60,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, lights.hemisphere_intensity || 1.15));
+
+for (const p of interiorLights) {
+  const pl = new THREE.PointLight(0xffd9a0, 40, 0, 2);
+  pl.position.set(p[0], p[2], -p[1]);
+  scene.add(pl);
+}
 
 const sun = new THREE.DirectionalLight(0xffffff, lights.sun_intensity || 1.8);
 sun.position.set(18, 24, 12);
@@ -95,9 +111,19 @@ new GLTFLoader().load(modelUrl, (gltf) => {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
   });
   applyMaterials(model, materials);
+  model.traverse((o) => {
+    if (o.isMesh) { o.material.clippingPlanes = [cutPlane]; o.material.clipShadows = true; }
+  });
   const box = new THREE.Box3().setFromObject(model);
   const center = box.getCenter(new THREE.Vector3());
   const radius = box.getSize(new THREE.Vector3()).length() / 2;
+  const minX = box.min.x, maxX = box.max.x;
+  const cutRange = document.getElementById('cutRange');
+  cutRange.addEventListener('input', () => {
+    const t = cutRange.value / 100;
+    cutPlane.constant = maxX - t * (maxX - minX);
+  });
+  cutPlane.constant = maxX;
   controls.target.copy(center);
   const dist = radius * 2.4;
   camera.position.set(center.x + dist * 0.7, center.y + dist * 0.5, center.z + dist * 0.7);

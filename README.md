@@ -70,6 +70,11 @@ python app.py render --preset default           # headless render → output/ren
 python app.py view --preset default             # serve interactive viewer
 ```
 
+The interactive viewer has a **Cutaway** slider — slide it to slice the house
+open (clipping plane) and look inside the rooms, which are lit by warm
+interior lights. Interior layout is parametric: `--param partitions=2` adds
+more rooms, `--param windows_sides=2` widens the side windows.
+
 ## Status
 
 Work in progress — see the open pull requests.

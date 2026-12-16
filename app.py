@@ -45,7 +45,7 @@ def cmd_render(args) -> None:
 
 def cmd_view(args) -> None:
     built = build_model(args.preset, args.params)
-    scene_path, scene_url = write_scene_file(built.glb_path, args.preset)
+    scene_path, scene_url = write_scene_file(built.glb_path, args.preset, built.interior_lights)
     handler = partial(SimpleHTTPRequestHandler, directory=str(config.PROJECT_ROOT))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     port = server.server_address[1]
