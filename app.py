@@ -30,6 +30,7 @@ def cmd_render(args) -> None:
         lights=LightSetup(**scene["lights"]),
         materials=scene["materials"],
         ground_color=scene["ground"]["color"],
+        environment=scene["environment"],
         width=args.width,
         height=args.height,
         frames=args.frames,

@@ -30,6 +30,7 @@ class RenderRequest:
     lights: LightSetup = field(default_factory=LightSetup)
     materials: dict = field(default_factory=dict)
     ground_color: str = "#7da05f"
+    environment: dict = field(default_factory=dict)
     width: int = 1280
     height: int = 720
     frames: int = 60
@@ -42,6 +43,7 @@ class RenderRequest:
             "lights": asdict(self.lights),
             "materials": self.materials,
             "ground_color": self.ground_color,
+            "environment": self.environment,
             "width": self.width,
             "height": self.height,
             "frames": self.frames,

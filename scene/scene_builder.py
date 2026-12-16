@@ -25,6 +25,12 @@ def default_scene(model_path: str, preset: str = "default",
             "background_color": "#dfe7ef",
         },
         "ground": {"size": 60, "color": "#7da05f"},
+        "environment": {
+            "trees": 16,
+            "sky_top": "#5aa7e0",
+            "sky_bottom": "#dfe7ef",
+            "grass": "#7da05f",
+        },
         "materials": dict(design.PALETTE),
         "interior_lights": interior_lights or [],
     }
