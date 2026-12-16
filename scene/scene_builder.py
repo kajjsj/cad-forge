@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import config
+
+
+def default_scene(model_path: str) -> dict:
+    return {
+        "model_path": str(model_path),
+        "model_url": _model_url(model_path),
+        "camera": {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0},
+        "lights": {
+            "hemisphere_intensity": 1.15,
+            "sun_intensity": 1.8,
+            "sun_azimuth_deg": 45.0,
+            "sun_elevation_deg": 55.0,
+            "background_color": "#dfe7ef",
+        },
+        "ground": {"size": 60, "color": "#b8c4b0"},
+    }
+
+
+def _model_url(model_path: str) -> str:
+    root = Path(config.PROJECT_ROOT)
+    p = Path(model_path).resolve()
+    return "/" + p.relative_to(root).as_posix()

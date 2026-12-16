@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import asdict
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+
+import config
+from cad.builder import build_model
+from renderers.base import CameraPose, LightSetup, RenderRequest, build_renderer
+from scene.scene_builder import default_scene
+
+
+def cmd_build(args) -> None:
+    result = build_model(args.preset, args.params, args.out)
+    print(json.dumps({"glb": result.glb_path, "preset": result.preset}, indent=2))
+
+
+def cmd_render(args) -> None:
+    built = build_model(args.preset, args.params)
+    scene = default_scene(built.glb_path)
+    request = RenderRequest(
+        model_path=scene["model_path"],
+        output=args.output,
+        camera=CameraPose(**scene["camera"]),
+        lights=LightSetup(**scene["lights"]),
+        width=args.width,
+        height=args.height,
+        frames=args.frames,
+    )
+    renderer = build_renderer(args.renderer)
+    renderer.setup()
+    try:
+        result = renderer.render(request)
+    finally:
+        renderer.teardown()
+    print(json.dumps({"job_dir": result.job_dir, "files": result.files,
+                      "metadata": result.metadata}, indent=2))
+
+
+def cmd_view(args) -> None:
+    built = build_model(args.preset, args.params)
+    scene = default_scene(built.glb_path)
+    handler = partial(SimpleHTTPRequestHandler, directory=str(config.PROJECT_ROOT))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
+    port = server.server_address[1]
+    url = f"http://localhost:{port}/viewer/index.html?model={scene['model_url']}"
+    print(f"Display case running: {url}")
+    print("Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="cad-forge", description="Parametric CAD + Three.js pipeline")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def preset_args(p):
+        p.add_argument("--preset", default="default", help="house preset (default, cabin)")
+        p.add_argument("--param", dest="params", action="append", default=[],
+                       help="override, e.g. --param width=12")
+
+    p_build = sub.add_parser("build", help="build the model -> glTF (.glb)")
+    preset_args(p_build)
+    p_build.add_argument("--out", default=None, help="output .glb path")
+    p_build.set_defaults(func=cmd_build, params=[])
+
+    p_render = sub.add_parser("render", help="headless render (photo booth)")
+    preset_args(p_render)
+    p_render.add_argument("--output", choices=["png", "turntable"], default="png")
+    p_render.add_argument("--width", type=int, default=config.RENDER_WIDTH)
+    p_render.add_argument("--height", type=int, default=config.RENDER_HEIGHT)
+    p_render.add_argument("--frames", type=int, default=60)
+    p_render.add_argument("--renderer", default=None, help="override config.RENDERER")
+    p_render.set_defaults(func=cmd_render)
+
+    p_view = sub.add_parser("view", help="serve the interactive Three.js viewer")
+    preset_args(p_view)
+    p_view.add_argument("--port", type=int, default=8000)
+    p_view.set_defaults(func=cmd_view, params=[])
+
+    args = parser.parse_args(argv)
+    args.params = parse_params(getattr(args, "params", []))
+    return args.func(args) or 0
+
+
+def parse_params(items: list) -> dict | None:
+    out = {}
+    for item in items:
+        if "=" not in item:
+            raise SystemExit(f"Bad --param {item!r}: expected key=value")
+        k, v = item.split("=", 1)
+        try:
+            out[k] = int(v) if v.isdigit() else float(v)
+        except ValueError:
+            out[k] = v
+    return out or None
+
+
+if __name__ == "__main__":
+    sys.exit(main())
