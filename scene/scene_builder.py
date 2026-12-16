@@ -24,6 +24,18 @@ PALETTES: dict[str, dict] = {
         "interior": {"color": "#d9c9ae"},
         "floor": {"color": "#6f4e2d"},
     },
+    "modern": {
+        "walls": {"color": "#b8b2a8"},
+        "upper": {"color": "#b0722f"},
+        "roofs": {"color": "#3a3f45"},
+        "columns": {"color": "#3a3f45"},
+        "door": {"color": "#2f3338"},
+        "glass": {"color": "#aac6d8", "opacity": 0.5},
+        "interior": {"color": "#efe9df"},
+        "floor": {"color": "#a97e4f"},
+        "stairs": {"color": "#a97e4f"},
+        "patio": {"color": "#c9c4bc"},
+    },
 }
 
 DEFAULT_PALETTE: dict = {
@@ -37,13 +49,22 @@ DEFAULT_PALETTE: dict = {
 }
 
 
+DEFAULT_CAMERAS: dict[str, dict] = {
+    "default": {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0},
+    "cabin": {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0},
+    "modern": {"azimuth_deg": 15.0, "elevation_deg": 16.0, "distance_factor": 1.0},
+}
+
+DEFAULT_CAMERA: dict = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0}
+
+
 def default_scene(model_path: str, preset: str = "default",
                   interior_lights: list | None = None) -> dict:
     return {
         "model_path": str(model_path),
         "model_url": _model_url(model_path),
         "preset": preset,
-        "camera": {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0},
+        "camera": dict(DEFAULT_CAMERAS.get(preset, DEFAULT_CAMERA)),
         "lights": {
             "hemisphere_intensity": 1.15,
             "sun_intensity": 1.8,
