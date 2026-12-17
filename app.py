@@ -9,7 +9,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 
 import config
-from designs import build_model, names as design_names
+from designs import build_model, get, names as design_names
 from renderers.base import CameraPose, LightSetup, RenderRequest, build_renderer
 from scene.scene_builder import default_scene, write_scene_file
 
@@ -64,6 +64,44 @@ def cmd_sunstudy(args) -> int:
         args.preset, args.lat, args.lon, args.date, args.hours, args.step,
         args.tz, args.renderer, args.params)
     print_summary(summary)
+    return 0
+
+
+def cmd_export(args) -> int:
+    from interop.bom import apply_rates, build_bom, print_bom, write_bom
+    from interop.ifc import export_ifc
+    from interop.plan import write_plan
+    from interop.step import export_step
+
+    design = get(args.preset)
+    params = dict(design.PARAMS)
+    for kv in (args.params or []):
+        k, v = kv.split("=", 1)
+        params[k] = v
+    parts, _ = design.build(params)
+    palette = dict(design.PALETTE)
+
+    out_dir = Path(args.out) if args.out else config.OUTPUT_DIR / "export" / args.preset
+    formats = [f.strip() for f in args.formats.split(",") if f.strip()]
+    written = {}
+    if "step" in formats:
+        written["step"] = str(export_step(parts, out_dir / "model.step"))
+    if "ifc" in formats:
+        written["ifc"] = str(export_ifc(parts, out_dir / "model.ifc"))
+    if "plan" in formats:
+        written["plan"] = str(write_plan(parts, palette, args.height,
+                                         out_dir / f"plan-{args.height:.2f}m.svg"))
+    if "bom" in formats:
+        rows = build_bom(parts, palette)
+        total = None
+        if args.rates:
+            rates = json.loads(Path(args.rates).read_text())
+            total = apply_rates(rows, rates)
+        j, c = write_bom(rows, out_dir / "bom")
+        written["bom_json"] = str(j)
+        written["bom_csv"] = str(c)
+        print_bom(rows, total)
+    print(json.dumps({"preset": args.preset, "exports": written}, indent=2))
     return 0
 
 
@@ -155,6 +193,18 @@ def main(argv=None) -> int:
                                "pooling risk, envelope areas")
     preset_args(p_an)
     p_an.set_defaults(func=cmd_analyze, params=[])
+
+    p_ex = sub.add_parser("export",
+                          help="interoperability exports: step, ifc, plan, bom")
+    preset_args(p_ex)
+    p_ex.add_argument("--formats", default="step,bom",
+                      help="comma list: step, ifc, plan, bom")
+    p_ex.add_argument("--height", type=float, default=1.0,
+                      help="cut height for the floor plan (m)")
+    p_ex.add_argument("--rates", default=None,
+                      help="JSON rates file for the BOM, e.g. {\"walls\": {\"per_m3\": 250}}")
+    p_ex.add_argument("--out", default=None, help="output directory")
+    p_ex.set_defaults(func=cmd_export, params=[])
 
     p_view = sub.add_parser("view", help="serve the interactive Three.js viewer")
     preset_args(p_view)
