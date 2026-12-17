@@ -85,9 +85,9 @@ class PlaywrightRenderer:
                 ) from None
 
             files = []
-            if request.output == "turntable":
+            if request.output in ("turntable", "animation"):
                 files = self._render_turntable(page, request, job_dir)
-                video = self._assemble_video(job_dir)
+                video = self._assemble_video(job_dir, request.output)
             else:
                 files = self._render_still(page, request, job_dir)
                 video = None
@@ -124,22 +124,26 @@ class PlaywrightRenderer:
     def _render_turntable(self, page, request: RenderRequest, job_dir: Path) -> list:
         frames_dir = job_dir / "frames"
         frames_dir.mkdir(exist_ok=True)
+        animated = bool(request.environment.get("animation"))
         files = []
         for i in range(request.frames):
-            az = 360.0 * i / request.frames
-            page.evaluate(
-                "p => window.__booth.setCamera(p.az, p.el, p.dist)",
-                {"az": az, "el": request.camera.elevation_deg, "dist": request.camera.distance_factor},
-            )
+            if animated:
+                page.evaluate("i => window.__booth.setFrame(i)", i)
+            else:
+                az = 360.0 * i / request.frames
+                page.evaluate(
+                    "p => window.__booth.setCamera(p.az, p.el, p.dist)",
+                    {"az": az, "el": request.camera.elevation_deg, "dist": request.camera.distance_factor},
+                )
             out = frames_dir / f"frame_{i:04d}.png"
             page.screenshot(path=str(out))
             files.append(str(out))
         return files
 
-    def _assemble_video(self, job_dir: Path) -> str | None:
+    def _assemble_video(self, job_dir: Path, name: str = "turntable") -> str | None:
         if not shutil.which("ffmpeg"):
             return None
-        out = job_dir / "turntable.mp4"
+        out = job_dir / f"{name}.mp4"
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "24",
                "-i", str(job_dir / "frames" / "frame_%04d.png"),
                "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out)]

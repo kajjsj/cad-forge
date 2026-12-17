@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from dataclasses import asdict
@@ -124,6 +125,53 @@ def cmd_analyze(args) -> int:
     return 1 if report.fails else 0
 
 
+def cmd_animate(args) -> int:
+    from anim.timeline import build_timeline
+    from designs import get
+
+    design = get(args.preset)
+    params = dict(design.PARAMS)
+    for kv in (args.params or []):
+        k, v = kv.split("=", 1)
+        params[k] = v
+    parts, _ = design.build(params)
+    built = build_model(args.preset, args.params or None)
+    scene = default_scene(built.glb_path, args.preset, built.interior_lights)
+
+    date_parts = args.date.split("-")
+    day = (datetime.date(2001, int(date_parts[0]), int(date_parts[1]))
+           .timetuple().tm_yday)
+    h0, h1 = (float(x) for x in args.hours.split("-"))
+    spec = build_timeline(parts, design, args.mode, args.frames,
+                          open_doors=args.open,
+                          sun={"lat": args.lat, "lon": args.lon, "day": day,
+                               "hour_start": h0, "hour_end": h1, "tz": args.tz})
+    scene["environment"]["animation"] = spec
+    scene["environment"]["ssao"] = False
+
+    request = RenderRequest(
+        model_path=scene["model_path"],
+        output="animation",
+        camera=CameraPose(**scene["camera"]),
+        lights=LightSetup(**scene["lights"]),
+        materials=scene["materials"],
+        ground_color=scene["ground"]["color"],
+        environment=scene["environment"],
+        width=args.width,
+        height=args.height,
+        frames=args.frames,
+    )
+    renderer = build_renderer(args.renderer)
+    renderer.setup()
+    try:
+        result = renderer.render(request)
+    finally:
+        renderer.teardown()
+    print(json.dumps({"job_dir": result.job_dir, "files": result.files,
+                      "metadata": result.metadata}, indent=2))
+    return 0
+
+
 def cmd_view(args) -> None:
     built = build_model(args.preset, args.params)
     scene_path, scene_url = write_scene_file(built.glb_path, args.preset, built.interior_lights)
@@ -205,6 +253,27 @@ def main(argv=None) -> int:
                       help="JSON rates file for the BOM, e.g. {\"walls\": {\"per_m3\": 250}}")
     p_ex.add_argument("--out", default=None, help="output directory")
     p_ex.set_defaults(func=cmd_export, params=[])
+
+    p_anim = sub.add_parser("animate",
+                            help="choreographed MP4: walkthrough, day-night "
+                                 "cycle, construction sequence, or full story")
+    preset_args(p_anim)
+    p_anim.add_argument("--mode", choices=["walkthrough", "daynight",
+                                           "construction", "story"],
+                        default="walkthrough")
+    p_anim.add_argument("--open", action="store_true",
+                        help="swing parts declared in the design's HINGES")
+    p_anim.add_argument("--frames", type=int, default=120)
+    p_anim.add_argument("--width", type=int, default=config.RENDER_WIDTH)
+    p_anim.add_argument("--height", type=int, default=config.RENDER_HEIGHT)
+    p_anim.add_argument("--lat", type=float, default=40.0,
+                        help="latitude for the day-night sun (daynight/story)")
+    p_anim.add_argument("--lon", type=float, default=0.0)
+    p_anim.add_argument("--date", default="06-21", help="MM-DD")
+    p_anim.add_argument("--hours", default="6-20", help="'6-20' clock hours")
+    p_anim.add_argument("--tz", type=float, default=0.0, help="UTC offset hours")
+    p_anim.add_argument("--renderer", default=None, help="override config.RENDERER")
+    p_anim.set_defaults(func=cmd_animate, params=[])
 
     p_view = sub.add_parser("view", help="serve the interactive Three.js viewer")
     preset_args(p_view)

@@ -53,6 +53,8 @@ PALETTE = {
     "ridge_cap": {"color": "#2e4a66", "roughness": 0.85, "texture": "shingles", "bump": 0.03}
 }
 
+HINGES = {"door": {"open_deg": 80, "hinge": "left"}}
+
 CAMERA = {"azimuth_deg": 30.0, "elevation_deg": 20.0, "distance_factor": 0.8}
 
 

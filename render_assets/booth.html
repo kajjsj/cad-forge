@@ -504,8 +504,81 @@ function applyMaterials(root, materials) {
 }
 applyMaterials(model, request.materials);
 
+const ANIM = envCfg.animation || null;
+const partNodes = {};
+if (ANIM) {
+  model.traverse((o) => { if (o.name && !partNodes[o.name]) partNodes[o.name] = o; });
+  for (const [name, h] of Object.entries(ANIM.hinges || {})) {
+    const node = partNodes[name];
+    if (!node) continue;
+    const pivot = new THREE.Vector3(h.pivot[0], h.pivot[1], h.pivot[2]);
+    const g = new THREE.Group();
+    g.position.copy(pivot);
+    node.parent.add(g);
+    g.add(node);
+    node.position.sub(pivot);
+    partNodes[name] = g;
+  }
+}
+const baseGroundColor = ground.material.color.clone();
+
+function setLighting(st) {
+  const elr = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(st.el, -89, 89));
+  const azr = THREE.MathUtils.degToRad(st.az || 0);
+  sun.position.set(Math.cos(elr) * Math.cos(azr), Math.sin(elr), Math.cos(elr) * Math.sin(azr)).multiplyScalar(30);
+  sun.intensity = st.intensity;
+  sun.color = new THREE.Color(st.sun_color);
+  hemi.intensity = st.hemi;
+  const prevBg = scene.background;
+  scene.background = skyTexture(st.bg_top, st.bg_bottom);
+  if (prevBg && prevBg.dispose) prevBg.dispose();
+  scene.fog.color = new THREE.Color(st.bg_bottom);
+  ground.material.color.copy(baseGroundColor).multiplyScalar(st.ground_f !== undefined ? st.ground_f : 1);
+  if (st.env) {
+    const prevEnv = scene.environment;
+    scene.environment = pmrem.fromEquirectangular(
+      skyEquirect(st.bg_top, st.bg_bottom, st.az || 45, st.el || 55)).texture;
+    if (prevEnv && prevEnv.dispose) prevEnv.dispose();
+  }
+}
+
+function setParts(i) {
+  if (ANIM.construction) {
+    for (const c of ANIM.construction) {
+      const node = partNodes[c.name];
+      if (node) node.visible = i >= c.appear;
+    }
+  }
+  if (ANIM.hinges) {
+    for (const [name, h] of Object.entries(ANIM.hinges)) {
+      const node = partNodes[name];
+      if (!node) continue;
+      const span = Math.max(1, (h.t1 - h.t0) * ANIM.frames);
+      const p = (i - h.t0 * ANIM.frames) / span;
+      node.rotation.y = THREE.MathUtils.degToRad(h.open_deg)
+        * (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
+    }
+  }
+}
+
+function setFrame(i) {
+  if (ANIM.lighting && ANIM.lighting[i]) setLighting(ANIM.lighting[i]);
+  setParts(i);
+  if (ANIM.camera) {
+    const c = ANIM.camera[i];
+    camera.position.set(c.cam[0], c.cam[1], c.cam[2]);
+    camera.lookAt(c.look[0], c.look[1], c.look[2]);
+    renderFrame();
+  } else if (ANIM.orbit) {
+    setCamera(ANIM.orbit.az0 + 360 * i / ANIM.frames, ANIM.orbit.el, ANIM.orbit.dist);
+  } else if (ANIM.static_camera) {
+    setCamera(ANIM.static_camera.azimuth_deg, ANIM.static_camera.elevation_deg,
+      ANIM.static_camera.distance_factor);
+  }
+}
+
 let composer = null;
-const ssaoEnabled = (envCfg.ssao !== false) && request.output !== 'turntable';
+const ssaoEnabled = (envCfg.ssao !== false) && request.output === 'png';
 if (ssaoEnabled) {
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -540,7 +613,8 @@ function setCamera(azimuthDeg, elevationDeg, distanceFactor) {
 
 window.__booth = {
   ready: true,
-  setCamera
+  setCamera,
+  setFrame
 };
 setCamera(request.camera.azimuth_deg, request.camera.elevation_deg, request.camera.distance_factor);
 </script>
