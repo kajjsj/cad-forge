@@ -22,10 +22,13 @@ PARAMS = {
 
 PALETTE = {
     "walls": {"color": "#8a5a33", "roughness": 0.78, "texture": "wood", "bump": 0.04},
-    "roof": {"color": "#3f4a3c", "roughness": 0.9, "texture": "shingles", "bump": 0.05},
+    "roof": {"color": "#3f4a3c", "roughness": 0.9, "texture": "shingles", "bump": 0.05, "uv_swap": True},
     "door": {"color": "#5b3a24", "roughness": 0.65, "texture": "wood", "bump": 0.03},
-    "chimney": {"color": "#6f6f6f", "roughness": 0.95, "texture": "stucco", "bump": 0.04},
+    "chimney": {"color": "#8a7a68", "roughness": 0.9, "texture": "brick", "bump": 0.03},
     "trim": {"color": "#d8b98a", "roughness": 0.7, "texture": "wood", "bump": 0.025},
+    "foundation": {"color": "#7a6a5a", "roughness": 0.95, "texture": "brick", "bump": 0.03},
+    "walkway": {"color": "#a8a39a", "roughness": 0.95, "texture": "concrete", "bump": 0.015},
+    "porch_light": {"color": "#2a2d31", "roughness": 0.4, "metalness": 0.6},
     "glass": {"color": "#aac6d8", "opacity": 0.45, "roughness": 0.06, "metalness": 0.0},
     "interior": {"color": "#d9c9ae", "roughness": 0.92},
     "floor": {"color": "#6f4e2d", "roughness": 0.55, "texture": "wood", "bump": 0.02},

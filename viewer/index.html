@@ -127,7 +127,7 @@ function paintStucco(ctx, bctx, w, h, base) {
   ctx.fillRect(0, 0, w, h);
   const rng = makeRng(23);
   for (let i = 0; i < 2600; i++) {
-    const f = 0.86 + rng() * 0.28;
+    const f = 0.9 + rng() * 0.2;
     ctx.fillStyle = shade(base, f) .replace('rgb', 'rgba').replace(')', ',0.35)');
     ctx.beginPath();
     ctx.arc(rng() * w, rng() * h, rng() * 2.4 + 0.6, 0, 7);
@@ -182,7 +182,27 @@ function paintConcrete(ctx, bctx, w, h, base) {
   }
 }
 
-const PAINTERS = { wood: paintWood, stucco: paintStucco, shingles: paintShingles, concrete: paintConcrete };
+
+function paintBrick(ctx, bctx, w, h, base) {
+  ctx.fillStyle = shade(base, 0.55);
+  ctx.fillRect(0, 0, w, h);
+  bctx.fillStyle = '#585858';
+  bctx.fillRect(0, 0, w, h);
+  const rng = makeRng(59);
+  const rows = 10, bw = w / 5, bh = h / rows;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * bw / 2;
+    for (let c = -1; c < 5; c++) {
+      const x = c * bw + off, y = r * bh;
+      ctx.fillStyle = shade(base, 0.82 + rng() * 0.36);
+      ctx.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+      bctx.fillStyle = '#c0c0c0';
+      bctx.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+    }
+  }
+}
+
+const PAINTERS = { wood: paintWood, stucco: paintStucco, shingles: paintShingles, concrete: paintConcrete, brick: paintBrick };
 
 function proceduralTexture(m) {
   const key = m.texture + '|' + m.color;
@@ -203,7 +223,7 @@ function proceduralTexture(m) {
   return out;
 }
 
-function boxProjectUVs(geom, scale) {
+function boxProjectUVs(geom, scale, swap) {
   const pos = geom.attributes.position;
   const idx = geom.index;
   const triCount = (idx ? idx.count : pos.count);
@@ -226,6 +246,7 @@ function boxProjectUVs(geom, scale) {
       if (ax >= ay && ax >= az) { u = v.z; v2 = v.y; }
       else if (ay >= az) { u = v.x; v2 = v.z; }
       else { u = v.x; v2 = v.y; }
+      if (swap) { const t = u; u = v2; v2 = t; }
       uv[vi * 2] = u * scale;
       uv[vi * 2 + 1] = v2 * scale;
     }
@@ -423,7 +444,7 @@ function applyMaterials(root, mats) {
     const m = mats[name];
     if (!m) return;
     if (!o.geometry.attributes.uv) {
-      boxProjectUVs(o.geometry, 0.35 * (m.tex_scale || 1));
+      boxProjectUVs(o.geometry, 0.35 * (m.tex_scale || 1), !!m.uv_swap);
     }
     const p = {
       color: new THREE.Color(m.color),

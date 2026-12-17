@@ -96,6 +96,19 @@ def part_material(name, m, env_intensity):
             bump.inputs["Strength"].default_value = m.get("bump", 0.03) * 10
             nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])
             nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        elif tex_kind == "brick":
+            brick = nt.nodes.new("ShaderNodeTexBrick")
+            brick.inputs["Scale"].default_value = 6.0
+            brick.inputs["Mortar Size"].default_value = 0.03
+            brick.inputs["Color1"].default_value = [c * 0.9 for c in base[:3]] + [1.0]
+            brick.inputs["Color2"].default_value = [min(1.0, c * 1.1) for c in base[:3]] + [1.0]
+            brick.inputs["Mortar"].default_value = [c * 0.55 for c in base[:3]] + [1.0]
+            nt.links.new(mapping.outputs["Vector"], brick.inputs["Vector"])
+            nt.links.new(brick.outputs["Color"], bsdf.inputs["Base Color"])
+            bump = nt.nodes.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = m.get("bump", 0.03) * 10
+            nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])
+            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
