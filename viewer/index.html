@@ -98,9 +98,9 @@ function paintWood(ctx, bctx, w, h, base) {
   const planks = 5;
   const pw = w / planks;
   for (let i = 0; i < planks; i++) {
-    ctx.fillStyle = shade(base, 0.82 + rng() * 0.36);
+    ctx.fillStyle = shade(base, 0.72 + rng() * 0.52);
     ctx.fillRect(i * pw, 0, pw, h);
-    ctx.strokeStyle = 'rgba(60,35,15,0.28)';
+    ctx.strokeStyle = 'rgba(45,25,10,0.45)';
     for (let g = 0; g < 20; g++) {
       ctx.lineWidth = 0.6 + rng();
       const gx = i * pw + rng() * pw;
@@ -115,7 +115,7 @@ function paintWood(ctx, bctx, w, h, base) {
       bctx.lineTo(gx, h);
       bctx.stroke();
     }
-    ctx.fillStyle = 'rgba(30,18,8,0.5)';
+    ctx.fillStyle = 'rgba(25,14,6,0.65)';
     ctx.fillRect(i * pw - 1, 0, 2, h);
     bctx.fillStyle = '#404040';
     bctx.fillRect(i * pw - 1, 0, 2, h);
@@ -152,9 +152,9 @@ function paintShingles(ctx, bctx, w, h, base) {
     const off = (r % 2) * cw / 2;
     for (let c = -1; c < cols; c++) {
       const x = c * cw + off, y = r * rh;
-      ctx.fillStyle = shade(base, 0.78 + rng() * 0.42);
+      ctx.fillStyle = shade(base, 0.68 + rng() * 0.56);
       ctx.fillRect(x + 1, y + 1, cw - 2, rh - 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.fillRect(x + 1, y + rh - 4, cw - 2, 3);
       bctx.fillStyle = '#b0b0b0';
       bctx.fillRect(x + 1, y + 1, cw - 2, rh - 5);
