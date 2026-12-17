@@ -163,7 +163,7 @@ def setup_lights(lights):
     bpy.context.scene.collection.objects.link(hemi)
 
 
-def setup_camera(pose, center, radius):
+def setup_camera(pose, center, radius, dof_fstop=0.0, dof_focus=0.0):
     cam_data = bpy.data.cameras.new("Cam")
     cam = bpy.data.objects.new("Cam", cam_data)
     bpy.context.scene.collection.objects.link(cam)
@@ -178,6 +178,10 @@ def setup_camera(pose, center, radius):
     ))
     direction = target - cam.location
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    if dof_fstop and dof_fstop > 0:
+        cam_data.dof.use_dof = True
+        cam_data.dof.aperture_fstop = dof_fstop
+        cam_data.dof.focus_distance = dof_focus if dof_focus > 0 else dist
     bpy.context.scene.camera = cam
     return cam
 
@@ -214,7 +218,7 @@ def scene_bounds():
     return center, radius
 
 
-def configure_cycles(samples):
+def configure_cycles(samples, exposure=0.4):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
@@ -235,7 +239,7 @@ def configure_cycles(samples):
     scene.view_settings.view_transform = "AgX" if "AgX" in [
         vt.identifier for vt in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items
     ] else "Filmic"
-    scene.view_settings.exposure = 0.4
+    scene.view_settings.exposure = exposure
 
 
 def render_to(path):
@@ -257,8 +261,9 @@ def main():
         pass
     ground_plane(req.get("ground_color", "#7da05f"))
     setup_lights(req.get("lights", {}))
-    configure_cycles(env.get("cycles_samples", 128))
-    cam = setup_camera(req["camera"], center, radius)
+    configure_cycles(env.get("cycles_samples", 128), env.get("blender_exposure", 0.4))
+    fstop = float(env.get("dof_fstop", 0) or 0)
+    cam = setup_camera(req["camera"], center, radius, fstop)
 
     scene = bpy.context.scene
     scene.render.resolution_x = req.get("width", 1280)
@@ -270,7 +275,7 @@ def main():
         for i in range(frames):
             az = 360.0 * i / frames
             pose = dict(req["camera"], azimuth_deg=az)
-            setup_camera(pose, center, radius)
+            setup_camera(pose, center, radius, fstop)
             render_to(req["frames_dir"] + f"/frame_{i:04d}.png")
     else:
         render_to(req["out_path"])

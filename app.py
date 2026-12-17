@@ -23,6 +23,12 @@ def cmd_build(args) -> None:
 def cmd_render(args) -> None:
     built = build_model(args.preset, args.params)
     scene = default_scene(built.glb_path, args.preset, built.interior_lights)
+    if args.samples is not None:
+        scene["environment"]["cycles_samples"] = args.samples
+    if args.dof is not None:
+        scene["environment"]["dof_fstop"] = args.dof
+    if args.exposure is not None:
+        scene["environment"]["blender_exposure"] = args.exposure
     request = RenderRequest(
         model_path=scene["model_path"],
         output=args.output,
@@ -88,6 +94,12 @@ def main(argv=None) -> int:
     p_render.add_argument("--height", type=int, default=config.RENDER_HEIGHT)
     p_render.add_argument("--frames", type=int, default=60)
     p_render.add_argument("--renderer", default=None, help="override config.RENDERER")
+    p_render.add_argument("--samples", type=int, default=None,
+                          help="Cycles samples (Blender renderer)")
+    p_render.add_argument("--dof", type=float, default=None, metavar="FSTOP",
+                          help="depth of field f-stop, e.g. 2.8 (Blender renderer)")
+    p_render.add_argument("--exposure", type=float, default=None,
+                          help="exposure in stops (Blender renderer)")
     p_render.set_defaults(func=cmd_render)
 
     p_inspect = sub.add_parser("inspect", help="QA checks: z-fighting, palette, contacts, stability")
