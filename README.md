@@ -23,7 +23,7 @@ scene/  shared stage description (model + camera + lights as data)
               ├── base.py                  the order form (Renderer protocol)
               ├── playwright_renderer.py   option (a): Playwright + Chromium + Three.js
               ├── pyrender_renderer.py     option (b): stub
-              └── node_sidecar_renderer.py option (c): stub
+              └── node_sidecar_renderer.py option (c): Blender headless + Cycles
 ```
 
 Design rules:
@@ -33,6 +33,24 @@ Design rules:
 - Swapping the renderer is one line in `config.py` (`RENDERER = "playwright"`).
 - The scene description (camera, lights, output settings) is plain data shared
   by every renderer and the browser viewer.
+
+## Realism stack
+
+Shared by the browser viewer and the photo booth (`renderers/booth.html`) via
+`viewer/stage.js`:
+
+- full PBR materials from the palette (`cad/palette.py`): roughness,
+  metalness, procedurally generated wood grain / stucco / concrete texture
+  maps, embedded in the glTF;
+- HDRI-style environment lighting (PMREM `RoomEnvironment`) + ACES filmic
+  tone mapping + PCF soft shadows + SSAO post-processing;
+- rounded material transitions in the CAD recipes (`cad/house.py`): wall-edge
+  fillets and roof chamfers are recipe parameters, not model edits;
+- photoreal option: `RENDERER = "blender"` renders the same glTF + scene
+  description through headless Cycles (global illumination, AgX, sun shadows).
+
+Three.js is vendored under `viewer/vendor/` so headless rendering works
+offline and deterministically.
 
 ## Scope note
 
@@ -50,7 +68,7 @@ cad-forge/
 ├── cad/                    parametric builders (CadQuery) → glTF
 ├── scene/                  scene description (camera, lights, output)
 ├── renderers/              headless renderers + Renderer protocol
-├── viewer/                 Three.js browser display case
+├── viewer/                 Three.js browser display case (+ vendored three.js)
 └── output/                 generated models and renders (git-ignored)
 ```
 
@@ -60,8 +78,9 @@ cad-forge/
 pip install -r requirements.txt
 playwright install chromium
 
-python app.py build --preset default            # build house → output/house.glb
+python app.py build --preset default            # build house → output/default.glb
 python app.py render --preset default           # headless render → output/renders/
+python app.py render --renderer blender         # photoreal Cycles render
 python app.py view --preset default             # serve interactive viewer
 ```
 
