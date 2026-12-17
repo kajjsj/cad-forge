@@ -257,6 +257,31 @@ def _model_vertices(parts: dict) -> list[tuple[float, float, float]]:
     return pts
 
 
+def check_solidity(parts: dict, report: Report) -> None:
+    boxes = {}
+    for name, wp in parts.items():
+        vol = 0.0
+        for val in wp.vals():
+            try:
+                vol += val.Volume()
+            except Exception:
+                continue
+        if vol < 1e-6:
+            report.add("FAIL", f"part '{name}' has no volume (degenerate geometry)")
+        boxes[name] = wp.val().BoundingBox()
+    dims = []
+    for bb in boxes.values():
+        dims += [bb.xmax - bb.xmin, bb.ymax - bb.ymin, bb.zmax - bb.zmin]
+    model_max = max(dims) if dims else 0.0
+    if model_max <= 0:
+        return
+    for name, bb in boxes.items():
+        largest = max(bb.xmax - bb.xmin, bb.ymax - bb.ymin, bb.zmax - bb.zmin)
+        if largest > 3.0 * model_max:
+            report.add("WARN", f"part '{name}' is {largest:.1f} m vs model max "
+                               f"{model_max:.1f} m - runaway geometry?")
+
+
 def check_camera(bounds: dict, vertices: list, design, report: Report) -> None:
     cam = dict(getattr(design, "CAMERA", {}))
     az = math.radians(cam.get("azimuth_deg", 35.0))
@@ -353,6 +378,7 @@ def inspect(preset: str, params: dict | None = None, with_render: bool = False) 
     check_code(parts, design, report)
     check_palette(parts, design, report)
     bounds = check_placement(parts, report)
+    check_solidity(parts, report)
     report.add("INFO", f"model size {bounds['size'][0]:.1f} x {bounds['size'][1]:.1f} "
                        f"x {bounds['size'][2]:.1f} m")
     check_camera(bounds, _model_vertices(parts), design, report)
