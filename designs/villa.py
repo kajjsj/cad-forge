@@ -21,16 +21,16 @@ PARAMS = {
 }
 
 PALETTE = {
-    "walls": {"color": "#f5efe0", "roughness": 0.92, "texture": "stucco", "bump": 0.02},
-    "roof": {"color": "#2f4d6b", "roughness": 0.85, "texture": "shingles", "bump": 0.03},
-    "door": {"color": "#8b3a2f", "roughness": 0.6, "texture": "wood", "bump": 0.015},
-    "chimney": {"color": "#c9c4bc", "roughness": 0.95, "texture": "stucco", "bump": 0.02},
+    "walls": {"color": "#f5efe0", "roughness": 0.92, "texture": "stucco", "bump": 0.04},
+    "roof": {"color": "#2f4d6b", "roughness": 0.85, "texture": "shingles", "bump": 0.05},
+    "door": {"color": "#8b3a2f", "roughness": 0.6, "texture": "wood", "bump": 0.03},
+    "chimney": {"color": "#c9c4bc", "roughness": 0.95, "texture": "stucco", "bump": 0.04},
     "glass": {"color": "#aac6d8", "opacity": 0.45, "roughness": 0.06, "metalness": 0.0},
     "interior": {"color": "#efe9df", "roughness": 0.92},
-    "floor": {"color": "#9b7653", "roughness": 0.55, "texture": "wood", "bump": 0.01},
+    "floor": {"color": "#9b7653", "roughness": 0.55, "texture": "wood", "bump": 0.02},
 }
 
-CAMERA = {"azimuth_deg": 30.0, "elevation_deg": 20.0, "distance_factor": 1.0}
+CAMERA = {"azimuth_deg": 30.0, "elevation_deg": 20.0, "distance_factor": 0.8}
 
 
 def build(p):

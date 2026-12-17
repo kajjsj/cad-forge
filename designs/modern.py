@@ -25,22 +25,22 @@ PARAMS = {
 }
 
 PALETTE = {
-    "walls": {"color": "#a9a59d", "roughness": 0.92, "texture": "stucco", "bump": 0.018},
-    "cladding": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.02},
-    "upper": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.02},
+    "walls": {"color": "#a9a59d", "roughness": 0.92, "texture": "stucco", "bump": 0.035},
+    "cladding": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.04},
+    "upper": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.04},
     "roofs": {"color": "#2e3338", "roughness": 0.5, "metalness": 0.45},
     "frames": {"color": "#23262b", "roughness": 0.4, "metalness": 0.6},
     "columns": {"color": "#2e3338", "roughness": 0.45, "metalness": 0.55},
     "door": {"color": "#23262b", "roughness": 0.4, "metalness": 0.5},
     "glass": {"color": "#aac6d8", "opacity": 0.42, "roughness": 0.05, "metalness": 0.0},
     "interior": {"color": "#efe9df", "roughness": 0.92},
-    "floor": {"color": "#a97e4f", "roughness": 0.55, "texture": "wood", "bump": 0.01},
-    "stairs": {"color": "#a97e4f", "roughness": 0.55, "texture": "wood", "bump": 0.01},
-    "patio": {"color": "#c9c4bc", "roughness": 0.95, "texture": "concrete", "bump": 0.02},
+    "floor": {"color": "#a97e4f", "roughness": 0.55, "texture": "wood", "bump": 0.02},
+    "stairs": {"color": "#a97e4f", "roughness": 0.55, "texture": "wood", "bump": 0.02},
+    "patio": {"color": "#c9c4bc", "roughness": 0.95, "texture": "concrete", "bump": 0.04},
     "planters": {"color": "#3a3f45", "roughness": 0.8},
 }
 
-CAMERA = {"azimuth_deg": 18.0, "elevation_deg": 12.0, "distance_factor": 1.0}
+CAMERA = {"azimuth_deg": 18.0, "elevation_deg": 12.0, "distance_factor": 0.8}
 
 
 def build(p):

@@ -40,7 +40,7 @@ PALETTE = {
     "planters": {"color": "#3a3f45"},
 }
 
-CAMERA = {"azimuth_deg": 18.0, "elevation_deg": 12.0, "distance_factor": 1.0}
+CAMERA = {"azimuth_deg": 18.0, "elevation_deg": 12.0, "distance_factor": 0.8}
 
 
 def build(p):

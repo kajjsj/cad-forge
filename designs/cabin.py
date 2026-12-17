@@ -21,17 +21,17 @@ PARAMS = {
 }
 
 PALETTE = {
-    "walls": {"color": "#8a5a33", "roughness": 0.78, "texture": "wood", "bump": 0.02},
-    "roof": {"color": "#3f4a3c", "roughness": 0.9, "texture": "shingles", "bump": 0.03},
-    "door": {"color": "#5b3a24", "roughness": 0.65, "texture": "wood", "bump": 0.015},
-    "chimney": {"color": "#6f6f6f", "roughness": 0.95, "texture": "stucco", "bump": 0.02},
-    "trim": {"color": "#d8b98a", "roughness": 0.7, "texture": "wood", "bump": 0.012},
+    "walls": {"color": "#8a5a33", "roughness": 0.78, "texture": "wood", "bump": 0.04},
+    "roof": {"color": "#3f4a3c", "roughness": 0.9, "texture": "shingles", "bump": 0.05},
+    "door": {"color": "#5b3a24", "roughness": 0.65, "texture": "wood", "bump": 0.03},
+    "chimney": {"color": "#6f6f6f", "roughness": 0.95, "texture": "stucco", "bump": 0.04},
+    "trim": {"color": "#d8b98a", "roughness": 0.7, "texture": "wood", "bump": 0.025},
     "glass": {"color": "#aac6d8", "opacity": 0.45, "roughness": 0.06, "metalness": 0.0},
     "interior": {"color": "#d9c9ae", "roughness": 0.92},
-    "floor": {"color": "#6f4e2d", "roughness": 0.55, "texture": "wood", "bump": 0.01},
+    "floor": {"color": "#6f4e2d", "roughness": 0.55, "texture": "wood", "bump": 0.02},
 }
 
-CAMERA = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0}
+CAMERA = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 0.75}
 
 
 def build(p):
