@@ -51,6 +51,7 @@ PALETTE = {
     "planters": {"color": "#4a4440", "roughness": 0.8},
     "pergola": {"color": "#4a4440", "roughness": 0.6, "metalness": 0.2},
     "hardware": {"color": "#1d2024", "roughness": 0.3, "metalness": 0.8},
+    "bollards": {"color": "#3a3f45", "roughness": 0.35, "metalness": 0.85},
     "skylight": {"color": "#b8d0dc", "opacity": 0.6, "roughness": 0.1},
     "soil": {"color": "#3d3226", "roughness": 0.95},
     "plants": {"color": "#3e6b35", "roughness": 0.9},

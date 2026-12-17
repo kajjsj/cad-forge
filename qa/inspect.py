@@ -73,16 +73,18 @@ def _face_record(f):
     n = f.normalAt(f.Center())
     cx, cy, cz = (bb.xmin + bb.xmax) / 2, (bb.ymin + bb.ymax) / 2, (bb.zmin + bb.zmax) / 2
     ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+    aligned = max(ax, ay, az) >= 0.95
     if ax >= ay and ax >= az:
-        axis, off = 0, cx
-        box = ((bb.ymin, bb.ymax), (bb.zmin, bb.zmax))
+        axis, box = 0, ((bb.ymin, bb.ymax), (bb.zmin, bb.zmax))
     elif ay >= az:
-        axis, off = 1, cy
-        box = ((bb.xmin, bb.xmax), (bb.zmin, bb.zmax))
+        axis, box = 1, ((bb.xmin, bb.xmax), (bb.zmin, bb.zmax))
     else:
-        axis, off = 2, cz
-        box = ((bb.xmin, bb.xmax), (bb.ymin, bb.ymax))
-    return axis, off, box, (n.x, n.y, n.z), (cx, cy, cz)
+        axis, box = 2, ((bb.xmin, bb.xmax), (bb.ymin, bb.ymax))
+    if aligned:
+        off = (cx, cy, cz)[axis]
+    else:
+        off = n.x * cx + n.y * cy + n.z * cz
+    return axis, off, box, (n.x, n.y, n.z), (cx, cy, cz), aligned
 
 
 def _inside_solid(wp, pt) -> bool:
@@ -120,11 +122,12 @@ def check_zfights(parts: dict, report: Report) -> None:
     for i, na in enumerate(names):
         for nb in names[i + 1:]:
             hits = []
-            for axis, off, box, n1, pt1 in records[na]:
-                for axis2, off2, box2, n2, _pt2 in records[nb]:
-                    if axis != axis2:
+            for axis, off, box, n1, pt1, al1 in records[na]:
+                for axis2, off2, box2, n2, _pt2, al2 in records[nb]:
+                    if axis != axis2 or al1 != al2:
                         continue
-                    if n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] <= 0.5:
+                    dot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+                    if dot <= (0.99 if not al1 else 0.5):
                         continue
                     if n1[2] < -0.99 and n2[2] < -0.99:
                         continue

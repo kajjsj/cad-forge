@@ -46,6 +46,7 @@ PALETTE = {
     "shutters": {"color": "#4a6b4a", "roughness": 0.65},
     "steps": {"color": "#9a958c", "roughness": 0.95, "texture": "concrete", "bump": 0.02},
     "hardware": {"color": "#2a2d31", "roughness": 0.35, "metalness": 0.7},
+    "ridge_cap": {"color": "#2f382e", "roughness": 0.9, "texture": "shingles", "bump": 0.03}
 }
 
 CAMERA = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 0.85}

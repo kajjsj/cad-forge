@@ -41,6 +41,10 @@ PALETTE = {
     "engines": {"color": "#d9dde1", "roughness": 0.3, "metalness": 0.75},
     "gear": {"color": "#22262a", "roughness": 0.6, "metalness": 0.4},
     "door": {"color": "#dfe3e7", "roughness": 0.4, "metalness": 0.2},
+    "antenna": {"color": "#dfe3e7", "roughness": 0.4, "metalness": 0.2},
+    "pitot": {"color": "#3a3f45", "roughness": 0.3, "metalness": 0.85},
+    "nav_left": {"color": "#8a1f1f", "roughness": 0.3, "emissive": "#ff2020", "emissive_intensity": 2.5},
+    "nav_right": {"color": "#1f6b2a", "roughness": 0.3, "emissive": "#20ff50", "emissive_intensity": 2.5},
 }
 
 CAMERA = {"azimuth_deg": -35.0, "elevation_deg": 12.0, "distance_factor": 0.9}

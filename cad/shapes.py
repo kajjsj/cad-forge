@@ -173,9 +173,13 @@ class GableBuilder:
                     sh = sh.cut(gbox(ws - 0.09, 0.3, wh - 0.09, scx, scy, zs + 0.045))
                     sh = sh.union(gbox(ws - 0.09, 0.055, 0.09, scx, scy - 0.02,
                                        zs + wh / 2 - 0.045))
+                    louver = float(p.get("shutter_louver_deg", 35.0))
                     for i in range(6):
-                        sh = sh.union(gbox(ws - 0.09, 0.06, 0.06, scx, scy - 0.02,
-                                           zs + 0.09 + i * (wh - 0.18) / 6))
+                        zc = zs + 0.09 + i * (wh - 0.18) / 6
+                        slat = (gbox(ws - 0.09, 0.075, 0.05, scx, scy - 0.02, zc)
+                                .rotate((scx, scy - 0.02, zc + 0.025),
+                                        (scx + 1, scy - 0.02, zc + 0.025), louver))
+                        sh = sh.union(slat)
                     shutters = sh if shutters is None else shutters.union(sh)
         if shutters is not None:
             parts["shutters"] = shutters
@@ -184,6 +188,9 @@ class GableBuilder:
         parts["hardware"] = gbox(0.09, 0.07, 0.09, door_w / 2 - 0.22, -d / 2 - 0.05, 1.05)
         foundation = gbox(w + 0.25, d + 0.25, 0.32, 0, 0, 0)
         foundation = foundation.cut(gbox(door_w + 0.34, 0.7, 0.34, 0, -d / 2, 0))
+        fc = float(p.get("foundation_chamfer", 0.05))
+        if fc > 0:
+            foundation = foundation.edges(">Z").chamfer(fc)
         parts["foundation"] = foundation
         parts["walkway"] = (gbox(1.5, 1.2, 0.07, 0, -d / 2 - 1.45, 0)
                             .union(gbox(1.5, 1.2, 0.07, 0, -d / 2 - 2.65, 0)))
@@ -204,6 +211,18 @@ class GableBuilder:
                           sy * (d / 2 + p["roof_overhang"] / 2 - 0.26), eave_z - 0.34)
                 rafters = rt if rafters is None else rafters.union(rt)
         parts["rafters"] = rafters
+
+        rc = float(p.get("ridge_cap", 0.14))
+        if rc > 0:
+            apex = h + p["roof_height"]
+            ridge = (cq.Workplane("XZ")
+                     .polyline([(-rc, apex - rc * 0.8), (rc, apex - rc * 0.8),
+                                (0.0, apex + rc * 0.7)])
+                     .close()
+                     .extrude(d + 2 * p["roof_overhang"]))
+            rbb = ridge.val().BoundingBox()
+            ridge = ridge.translate((0, -(rbb.ymax + rbb.ymin) / 2, 0))
+            parts["ridge_cap"] = ridge
 
         gutter = None
         for sy in (-1, 1):
@@ -539,6 +558,16 @@ class ModernBuilder:
             box(2.4, 0.4, 0.08, 2.0, r_y0 - 0.72, 0.0))
         parts["patio"] = patio.union(steps_p)
 
+        nb = int(p.get("bollards", 2))
+        if nb > 0:
+            boll = None
+            for i in range(nb):
+                bx = 2.0 + (i - (nb - 1) / 2) * 3.2
+                b = (cq.Workplane("XY").circle(0.06).extrude(0.6)
+                     .translate((bx, r_y0 - 1.15, 0.0)))
+                boll = b if boll is None else boll.union(b)
+            parts["bollards"] = boll
+
         planters = box(1.1, 0.5, 0.45, 5.6, -7.6, 0.1)
         parts["planters"] = planters.union(box(1.1, 0.5, 0.45, 7.0, -7.6, 0.1))
         parts["soil"] = (box(0.95, 0.36, 0.05, 5.6, -7.6, 0.48)
@@ -715,6 +744,28 @@ class JetBuilder:
                   .circle(0.27).extrude(0.14))
             gear = gear.union(st).union(wh)
 
+        extras: dict[str, cq.Workplane] = {}
+        if p.get("antenna", True):
+            ax = L * 0.42
+            extras["antenna"] = (
+                cq.Workplane("XZ")
+                .polyline([(ax, deck + R - 0.04), (ax + 0.45, deck + R - 0.04),
+                           (ax + 0.60, deck + R + 0.26)])
+                .close()
+                .extrude(0.03)
+                .translate((0, -0.015, 0)))
+        if p.get("pitot", True):
+            extras["pitot"] = (
+                cq.Workplane("YZ").workplane(offset=-0.35)
+                .center(0, deck + R * 0.15).circle(0.028).extrude(0.45))
+        if p.get("nav_lights", True):
+            tip_le = wing_x + wcr / 2 - (span / 2 - R * 0.5) * math.tan(sweep)
+            for sx, name in ((-1, "nav_left"), (1, "nav_right")):
+                ty = sx * span / 2 * math.cos(dih)
+                tz = deck - R * 0.3 + span / 2 * math.sin(dih)
+                extras[name] = (cq.Workplane("XY").sphere(0.06)
+                                .translate((tip_le - 1.0, ty, tz + wl_h * 0.85)))
+
         parts = {
             "fuselage": fuselage,
             "glass": glass,
@@ -725,6 +776,7 @@ class JetBuilder:
             "gear": gear,
             "door": door,
         }
+        parts.update(extras)
         lights = [[nose + 2.2, 0.0, deck], [wing_x, 0.0, deck]]
         return parts, lights
 
