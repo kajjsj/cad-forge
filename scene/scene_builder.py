@@ -12,6 +12,7 @@ DEFAULT_CAMERA: dict = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_fa
 def default_scene(model_path: str, preset: str = "default",
                   interior_lights: list | None = None) -> dict:
     design = get(preset)
+    env = dict(getattr(design, "ENV", {}))
     return {
         "model_path": str(model_path),
         "model_url": _model_url(model_path),
@@ -24,16 +25,11 @@ def default_scene(model_path: str, preset: str = "default",
             "sun_elevation_deg": 55.0,
             "background_color": "#dfe7ef",
         },
-        "ground": {"size": 60, "color": "#7da05f"},
-        "environment": {
-            "trees": 16,
-            "sky_top": "#5aa7e0",
-            "sky_bottom": "#dfe7ef",
-            "grass": "#7da05f",
-            "env_intensity": 1.0,
-            "exposure": 1.1,
-            "ssao": True,
+        "ground": {
+            "size": env.pop("ground_size", 60),
+            "color": env.pop("ground_color", "#b9bdc2"),
         },
+        "environment": {"env_intensity": 1.0, "exposure": 1.1, "ssao": True, **env},
         "materials": dict(design.PALETTE),
         "interior_lights": interior_lights or [],
     }

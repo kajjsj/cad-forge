@@ -321,16 +321,18 @@ function blobTree(rng) {
 function addEnvironment(scene, env, bbox, ground) {
   const skyTop = (env && env.sky_top) || '#5aa7e0';
   const skyBottom = (env && env.sky_bottom) || '#dfe7ef';
-  const grass = (env && env.grass) || '#7da05f';
+  const grass = env && env.grass;
 
   scene.background = skyTexture(skyTop, skyBottom);
   scene.fog = new THREE.Fog(skyBottom, 70, 170);
-  ground.material.map = grassTexture(grass);
-  ground.material.color = new THREE.Color(0xffffff);
-  ground.material.needsUpdate = true;
+  if (grass) {
+    ground.material.map = grassTexture(grass);
+    ground.material.color = new THREE.Color(0xffffff);
+    ground.material.needsUpdate = true;
+  }
 
   const rng = makeRng(42);
-  const n = (env && env.trees !== undefined) ? env.trees : 16;
+  const n = (env && env.trees) || 0;
   if (n <= 0) return;
   const cx = (bbox.min.x + bbox.max.x) / 2;
   const cz = (bbox.min.z + bbox.max.z) / 2;

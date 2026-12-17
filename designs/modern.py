@@ -61,3 +61,11 @@ CAMERA = {"azimuth_deg": 18.0, "elevation_deg": 12.0, "distance_factor": 0.8}
 
 def build(p):
     return ModernBuilder().parts(p)
+
+ENV = {
+    "trees": 16,
+    "sky_top": "#5aa7e0",
+    "sky_bottom": "#dfe7ef",
+    "grass": "#7da05f",
+    "ground_color": "#7da05f",
+}

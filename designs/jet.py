@@ -48,3 +48,9 @@ CAMERA = {"azimuth_deg": -35.0, "elevation_deg": 12.0, "distance_factor": 0.9}
 
 def build(p):
     return JetBuilder().parts(p)
+
+ENV = {
+    "sky_top": "#5aa7e0",
+    "sky_bottom": "#dfe7ef",
+    "ground_color": "#9aa0a6",
+}
