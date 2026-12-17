@@ -435,6 +435,10 @@ function applyMaterials(root, materials) {
       p.bumpScale = m.bump !== undefined ? m.bump : 0.02;
     }
     const mat = new THREE.MeshStandardMaterial(p);
+    if (m.emissive) {
+      mat.emissive = new THREE.Color(m.emissive);
+      mat.emissiveIntensity = m.emissive_intensity !== undefined ? m.emissive_intensity : 1.5;
+    }
     if (m.opacity !== undefined && m.opacity < 1) { mat.transparent = true; mat.opacity = m.opacity; }
     o.material = mat;
   });

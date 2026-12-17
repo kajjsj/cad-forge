@@ -27,11 +27,15 @@ PARAMS = {
 DESIGN_CLASS = "modern"
 FEATURES = ("ground_transition", "entry_path", "door_casing",
             "exterior_lighting", "glazing", "pergola",
-            "skylight", "patio", "planters")
+            "skylight", "patio", "planters", "landscaping")
 
 PALETTE = {
+    "casing": {"color": "#e8e2d6", "roughness": 0.8},
+    "threshold": {"color": "#8a8a84", "roughness": 0.85, "texture": "concrete", "bump": 0.01},
+    "backing": {"color": "#3a3230", "roughness": 0.95},
     "foundation": {"color": "#9a958c", "roughness": 0.95, "texture": "concrete", "bump": 0.02},
-    "porch_light": {"color": "#2a2d31", "roughness": 0.4, "metalness": 0.6},
+    "porch_light": {"color": "#2a2d31", "roughness": 0.4, "metalness": 0.6,
+                   "emissive": "#ffd9a0", "emissive_intensity": 2.0},
     "walls": {"color": "#a9a59d", "roughness": 0.92, "texture": "stucco", "bump": 0.035},
     "cladding": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.04},
     "upper": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.04},

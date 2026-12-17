@@ -26,8 +26,8 @@ scene/scene_builder.py  the stage description (data only: camera, lights,
         └── renderers/         photo booth (headless, swappable)
               ├── base.py                  the order form (Renderer protocol)
               ├── playwright_renderer.py   option (a): Playwright + Chromium + Three.js
-              ├── pyrender_renderer.py     option (b): stub
-              ├── node_sidecar_renderer.py option (c): stub
+              ├── pyrender_renderer.py     option (b): pyrender + trimesh (no browser)
+              ├── node_sidecar_renderer.py option (c): stub (needs native headless-gl)
               └── blender_renderer.py      option (d): Blender + Cycles path tracer
 ```
 
@@ -78,6 +78,12 @@ Optional photo-real renderer (Level 3): install [Blender](https://www.blender.or
 ```bash
 python app.py render --preset default --renderer blender
 ```
+
+Optional browser-free renderer: `pip install pyrender PyOpenGL`, then
+`python app.py render --preset default --renderer pyrender`. Flat PBR colors
+only (no procedural textures/trees/fog). On headless Linux it needs a software
+GL backend (`sudo apt install libosmesa6`, `pip install PyOpenGL==3.1.6`);
+the renderer probes for one automatically.
 
 ## Realism ladder
 

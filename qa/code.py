@@ -29,9 +29,12 @@ CLASSES = {
         "rafter_tails",
         "window_sills",
         "window_lintels",
+        "drainage",
+        "landscaping",
     ),
     "modern": (
         "glazing",
+        "landscaping",
     ),
 }
 
@@ -50,6 +53,8 @@ FEATURE_PARTS = {
     "chimney": ("chimney",),
     "flashing": ("flashing",),
     "glazing": ("glass", "glazing", "windows"),
+    "drainage": ("gutter",),
+    "landscaping": ("shrubs", "planters", "garden"),
     "pergola": ("pergola",),
     "skylight": ("skylight",),
     "patio": ("patio", "deck"),

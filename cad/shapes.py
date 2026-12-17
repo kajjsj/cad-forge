@@ -205,6 +205,46 @@ class GableBuilder:
                 rafters = rt if rafters is None else rafters.union(rt)
         parts["rafters"] = rafters
 
+        gutter = None
+        for sy in (-1, 1):
+            g = gbox(2 * half, 0.16, 0.14, 0, sy * (d / 2 + p["roof_overhang"] / 2 + 0.02),
+                     eave_z - 0.40)
+            gutter = g if gutter is None else gutter.union(g)
+        parts["gutter"] = gutter
+        downspouts = None
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                dsp = (cq.Workplane("XY").circle(0.05).extrude(eave_z - 0.40)
+                       .translate((sx * (half - 0.12),
+                                   sy * (d / 2 + p["roof_overhang"] / 2 + 0.02), 0)))
+                downspouts = dsp if downspouts is None else downspouts.union(dsp)
+        parts["downspouts"] = downspouts
+
+        shrubs = None
+        n_sh = max(2, int(w / 4))
+        for i in range(n_sh):
+            x = -w / 2 + 0.9 + i * (w - 1.8) / max(1, n_sh - 1)
+            if abs(x) < door_w / 2 + 1.0:
+                continue
+            r = 0.26 + 0.05 * ((i * 7) % 3)
+            s = cq.Workplane("XY").sphere(r).translate((x, -d / 2 - 0.45, r))
+            shrubs = s if shrubs is None else shrubs.union(s)
+        if shrubs is not None:
+            parts["shrubs"] = shrubs
+
+        parts["threshold"] = gbox(door_w + 0.1, 0.35, 0.18, 0, -d / 2 - 0.02, 0.0)
+
+        backings = None
+        for axis, cx, cy, zs, ww, wh in wins:
+            if axis == "x":
+                sy_out = 1 if cy > 0 else -1
+                b = gbox(ww - 0.06, 0.04, wh - 0.06, cx, cy - sy_out * 0.26, zs + 0.03)
+            else:
+                sx_out = 1 if cx > 0 else -1
+                b = gbox(0.04, ww - 0.06, wh - 0.06, cx - sx_out * 0.26, cy, zs + 0.03)
+            backings = b if backings is None else backings.union(b)
+        parts["backing"] = backings
+
         if panes:
             glass = panes[0]
             for pane in panes[1:]:
@@ -221,6 +261,14 @@ class GableBuilder:
             .translate((0, -d / 2 + 0.06, 0.25))
         )
         parts["door"] = door_slab
+        door_panel = None
+        for pz, ph in ((0.45, 0.6), (1.25, door_h - 1.6)):
+            if ph <= 0:
+                continue
+            pnl = gbox(door_w - 0.34, 0.03, ph, 0, -d / 2 + 0.075, pz)
+            door_panel = pnl if door_panel is None else door_panel.union(pnl)
+        if door_panel is not None:
+            parts["door"] = parts["door"].union(door_panel)
         parts["floor"] = (
             cq.Workplane("XY")
             .box(w - 0.1, d - 0.1, 0.06, centered=(True, True, False))
@@ -275,10 +323,19 @@ class GableBuilder:
         cx = w / 4
         alpha = math.degrees(math.atan(roof_h / half))
         z_surf = eave_z + (h + roof_h - eave_z) * (1 - cx / half)
-        return (cq.Workplane("XY")
-                .box(0.9, 0.95, 0.05, centered=(True, True, False))
-                .translate((cx + 0.6, 0, z_surf - 0.31))
-                .rotate((0, 0, 0), (0, 1, 0), -alpha))
+        apron = (cq.Workplane("XY")
+                 .box(0.9, 0.95, 0.05, centered=(True, True, False))
+                 .translate((cx + 0.6, 0, z_surf - 0.31))
+                 .rotate((0, 0, 0), (0, 1, 0), -alpha))
+        z_up = eave_z + (h + roof_h - eave_z) * (1 - (cx - 0.6) / half)
+        uphill = (cq.Workplane("XY")
+                  .box(0.6, 0.95, 0.05, centered=(True, True, False))
+                  .translate((cx - 0.55, 0, z_up - 0.30))
+                  .rotate((0, 0, 0), (0, 1, 0), -alpha))
+        collar = (cq.Workplane("XY")
+                  .box(0.82, 0.82, 0.07, centered=(True, True, False))
+                  .translate((cx, 0, z_surf - 0.13)))
+        return apron.union(collar).union(uphill)
 
 
 class ModernBuilder:
@@ -390,10 +447,25 @@ class ModernBuilder:
             parts["walls"] = round_vertical_edges(parts["walls"], rf, ucorners)
             parts["upper"] = round_vertical_edges(parts["upper"], rf, ucorners)
 
-        parts["door"] = box(1.1, 0.16, 2.42, -4.6, y_front, 0.04)
+        parts["door"] = box(1.1, 0.16, 2.42, -4.62, y_front, 0.04)
         parts["hardware"] = box(0.05, 0.06, 0.9, -4.25, y_front - 0.13, 0.9)
+        casing = box(1.4, 0.14, 2.64, -4.6, y_front - 0.03, 0.02)
+        casing = casing.cut(box(1.16, 0.5, 2.5, -4.6, y_front - 0.03, 0.04))
+        parts["casing"] = casing
+        parts["threshold"] = box(1.24, 0.3, 0.08, -4.6, y_front - 0.08, 0.0)
         parts["foundation"] = box(W + 0.3, D + 0.3, 0.12, 0, 0, 0)
         parts["porch_light"] = box(0.12, 0.1, 0.32, -3.85, y_front - 0.06, 2.05)
+
+        backings = None
+        for axis, cx, cy, sill, w, h, _n in openings:
+            if axis == "x":
+                sy_out = 1 if cy > 0 else -1
+                b = box(w - 0.06, 0.04, h - 0.06, cx, cy - sy_out * 0.3, sill + 0.03)
+            else:
+                sx_out = 1 if cx > 0 else -1
+                b = box(0.04, w - 0.06, h - 0.06, cx - sx_out * 0.3, cy, sill + 0.03)
+            backings = b if backings is None else backings.union(b)
+        parts["backing"] = backings
 
         glass = None
         for axis, cx, cy, sill, w, h, _n in openings:
@@ -458,7 +530,7 @@ class ModernBuilder:
             steps = None
             rise = (H - 0.02 - 0.06) / 11
             for i in range(1, 12):
-                s = box(1.2, 0.29, rise * i, 5.0, 1.8 - 0.29 * i + 0.145, 0.06)
+                s = box(1.2, 0.28, rise * i, 5.0, 1.8 - 0.28 * i + 0.14, 0.06)
                 steps = s if steps is None else steps.union(s)
             parts["stairs"] = steps
 

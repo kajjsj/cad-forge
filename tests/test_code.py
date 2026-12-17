@@ -11,6 +11,13 @@ def design(cls="gable", features=(...)):
     return SimpleNamespace(DESIGN_CLASS=cls, FEATURES=features, PALETTE={})
 
 
+def parts_for(cls="gable"):
+    parts = {}
+    for feature in code.required_features(cls):
+        parts[code.FEATURE_PARTS[feature][0]] = object()
+    return parts
+
+
 class CodeConformance(unittest.TestCase):
     def test_required_features_include_universal(self):
         for cls in code.KNOWN_CLASSES:
@@ -37,8 +44,7 @@ class CodeConformance(unittest.TestCase):
 
     def test_satisfied_when_part_and_palette_present(self):
         d = design(cls="gable")
-        parts = {"foundation": object(), "walkway": object(), "trim": object(),
-                 "porch_light": object(), "fascia": object(), "rafters": object()}
+        parts = parts_for("gable")
         palette = {k: {"color": "#fff"} for k in parts}
         report = Report()
         check_code(parts, SimpleNamespace(DESIGN_CLASS="gable",
@@ -48,8 +54,7 @@ class CodeConformance(unittest.TestCase):
 
     def test_part_without_palette_entry_fails(self):
         d = design(cls="gable")
-        parts = {"foundation": object(), "walkway": object(), "trim": object(),
-                 "porch_light": object(), "fascia": object(), "rafters": object()}
+        parts = parts_for("gable")
         palette = {k: {"color": "#fff"} for k in parts}
         del palette["foundation"]
         report = Report()

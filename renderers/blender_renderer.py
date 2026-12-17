@@ -47,6 +47,10 @@ def part_material(name, m, env_intensity):
     if m.get("opacity", 1.0) < 1.0:
         bsdf.inputs["Alpha"].default_value = m["opacity"]
         mat.blend_method = "BLEND"
+    if m.get("emissive"):
+        er, eg, eb, _ = hex_rgba(m["emissive"])
+        bsdf.inputs["Emission Color"].default_value = [er, eg, eb, 1.0]
+        bsdf.inputs["Emission Strength"].default_value = m.get("emissive_intensity", 1.5)
     if m.get("texture"):
         nt = mat.node_tree
         tex_kind = m["texture"]
