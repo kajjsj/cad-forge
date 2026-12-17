@@ -155,7 +155,7 @@ class GableBuilder:
         for axis, cx, cy, zs, ww, wh in wins:
             if axis == "x" and cy < 0:
                 for sx in (-1, 1):
-                    sh = gbox(ww * 0.35, 0.06, wh, cx + sx * (ww / 2 + 0.14), cy - 0.03, zs)
+                    sh = gbox(ww * 0.35, 0.06, wh, cx + sx * (ww / 2 + 0.14), cy - 0.045, zs)
                     shutters = sh if shutters is None else shutters.union(sh)
         if shutters is not None:
             parts["shutters"] = shutters
@@ -164,7 +164,7 @@ class GableBuilder:
         parts["hardware"] = gbox(0.09, 0.07, 0.09, door_w / 2 - 0.22, -d / 2 - 0.05, 1.05)
         fascia = None
         for sy in (-1, 1):
-            e = gbox(2 * half, 0.14, 0.26, 0, sy * (d / 2 + p["roof_overhang"] / 2 - 0.07),
+            e = gbox(2 * half, 0.14, 0.26, 0, sy * (d / 2 + p["roof_overhang"] / 2 - 0.10),
                      eave_z - 0.13)
             fascia = e if fascia is None else fascia.union(e)
         parts["fascia"] = fascia.union(
@@ -173,8 +173,8 @@ class GableBuilder:
         for sx in (-1, 1):
             for off in (0.2, 0.5):
                 for sy in (-1, 1):
-                    rt = gbox(0.1, 0.55, 0.14, sx * (w / 2 + off),
-                              sy * (d / 2 + p["roof_overhang"] / 2 - 0.25), eave_z - 0.2)
+                    rt = gbox(0.1, 0.5, 0.14, sx * (w / 2 + off),
+                              sy * (d / 2 + p["roof_overhang"] / 2 - 0.28), eave_z - 0.2)
                     rafters = rt if rafters is None else rafters.union(rt)
         parts["rafters"] = rafters
 
