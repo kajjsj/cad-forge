@@ -261,8 +261,11 @@ def main(argv=None) -> int:
     p_anim.add_argument("--mode", choices=["walkthrough", "daynight",
                                            "construction", "story"],
                         default="walkthrough")
-    p_anim.add_argument("--open", action="store_true",
-                        help="swing parts declared in the design's HINGES")
+    p_anim.add_argument("--open", dest="open", action="store_true", default=None,
+                        help="swing parts declared in the design's HINGES "
+                             "(default: on for walkthrough/story)")
+    p_anim.add_argument("--no-open", dest="open", action="store_false",
+                        help="keep hinged parts closed")
     p_anim.add_argument("--frames", type=int, default=120)
     p_anim.add_argument("--width", type=int, default=config.RENDER_WIDTH)
     p_anim.add_argument("--height", type=int, default=config.RENDER_HEIGHT)

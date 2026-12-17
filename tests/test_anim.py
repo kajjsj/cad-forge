@@ -121,6 +121,22 @@ class TestBuildTimeline(unittest.TestCase):
         self.assertEqual(sorted(spec), ["camera", "frames"])
         self.assertEqual(len(spec["camera"]), 60)
 
+    def test_walkthrough_auto_opens_by_default(self):
+        class D:
+            CAMERA = {}
+            HINGES = {"door": {"open_deg": 85}}
+        spec = build_timeline(_parts(), D(), "walkthrough", 60, None, {})
+        self.assertIn("hinges", spec)
+
+    def test_daynight_keeps_closed_by_default(self):
+        class D:
+            CAMERA = {"azimuth_deg": 35, "elevation_deg": 22, "distance_factor": 1}
+            HINGES = {"door": {"open_deg": 85}}
+        spec = build_timeline(_parts(), D(), "daynight", 48, None, self._sun())
+        self.assertNotIn("hinges", spec)
+        forced = build_timeline(_parts(), D(), "daynight", 48, True, self._sun())
+        self.assertIn("hinges", forced)
+
     def test_daynight_static_camera(self):
         class D:
             CAMERA = {"azimuth_deg": 35, "elevation_deg": 22, "distance_factor": 1}

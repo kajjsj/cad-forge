@@ -188,7 +188,10 @@ def hinge_specs(hinges: dict, parts: dict, t0: float = 0.55,
 
 
 def build_timeline(parts: dict, design, mode: str, frames: int,
-                   open_doors: bool, sun: dict) -> dict:
+                   open_doors: bool | None = None, sun: dict | None = None) -> dict:
+    sun = sun or {}
+    if open_doors is None:
+        open_doors = mode in ("walkthrough", "story")
     spec = {"frames": frames}
     hinges = hinge_specs(getattr(design, "HINGES", {}), parts)
     if open_doors:
