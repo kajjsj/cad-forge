@@ -38,6 +38,11 @@ PALETTE = {
     "stairs": {"color": "#a97e4f"},
     "patio": {"color": "#c9c4bc"},
     "planters": {"color": "#3a3f45"},
+    "pergola": {"color": "#3a3f45", "roughness": 0.6, "metalness": 0.2},
+    "hardware": {"color": "#1d2024", "roughness": 0.3, "metalness": 0.8},
+    "skylight": {"color": "#aac6d8", "opacity": 0.6, "roughness": 0.1},
+    "soil": {"color": "#3d3226", "roughness": 0.95},
+    "plants": {"color": "#3e6b35", "roughness": 0.9},
 }
 
 CAMERA = {"azimuth_deg": 18.0, "elevation_deg": 12.0, "distance_factor": 0.8}

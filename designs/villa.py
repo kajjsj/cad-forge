@@ -28,6 +28,11 @@ PALETTE = {
     "glass": {"color": "#aac6d8", "opacity": 0.45, "roughness": 0.06, "metalness": 0.0},
     "interior": {"color": "#efe9df", "roughness": 0.92},
     "floor": {"color": "#9b7653", "roughness": 0.55, "texture": "wood", "bump": 0.02},
+    "fascia": {"color": "#e8e2d2", "roughness": 0.7, "texture": "wood", "bump": 0.025},
+    "rafters": {"color": "#e8e2d2", "roughness": 0.75, "texture": "wood", "bump": 0.02},
+    "shutters": {"color": "#3d5a6b", "roughness": 0.65},
+    "steps": {"color": "#a8a39a", "roughness": 0.95, "texture": "concrete", "bump": 0.02},
+    "hardware": {"color": "#2a2d31", "roughness": 0.35, "metalness": 0.7},
 }
 
 CAMERA = {"azimuth_deg": 30.0, "elevation_deg": 20.0, "distance_factor": 0.8}

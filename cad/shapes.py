@@ -130,10 +130,12 @@ class GableBuilder:
                 r = gbox(ww + 0.16, 0.12, wh + 0.16, cx, cy, zs - 0.08)
                 r = r.cut(gbox(ww - 0.04, 0.4, wh - 0.04, cx, cy, zs))
                 bar = gbox(0.06, 0.12, wh, cx, cy, zs)
+                bar = bar.union(gbox(ww, 0.12, 0.06, cx, cy, zs + wh / 2 - 0.03))
             else:
                 r = gbox(0.12, ww + 0.16, wh + 0.16, cx, cy, zs - 0.08)
                 r = r.cut(gbox(0.4, ww - 0.04, wh - 0.04, cx, cy, zs))
                 bar = gbox(0.12, 0.06, wh, cx, cy, zs)
+                bar = bar.union(gbox(0.12, ww, 0.06, cx, cy, zs + wh / 2 - 0.03))
             trim = r.union(bar) if trim is None else trim.union(r).union(bar)
         dr = gbox(door_w + 0.16, 0.12, door_h + 0.08, 0, -d / 2, 0)
         trim = dr.cut(gbox(door_w - 0.04, 0.4, door_h - 0.02, 0, -d / 2, 0.02)) if trim is None \
@@ -148,6 +150,33 @@ class GableBuilder:
             fb = gbox(0.12, d + p["roof_overhang"], 0.2, sx * (half - 0.06), 0, eave_z - 0.1)
             trim = trim.union(fb)
         parts["trim"] = trim
+
+        shutters = None
+        for axis, cx, cy, zs, ww, wh in wins:
+            if axis == "x" and cy < 0:
+                for sx in (-1, 1):
+                    sh = gbox(ww * 0.35, 0.06, wh, cx + sx * (ww / 2 + 0.14), cy - 0.03, zs)
+                    shutters = sh if shutters is None else shutters.union(sh)
+        if shutters is not None:
+            parts["shutters"] = shutters
+        parts["steps"] = (gbox(door_w + 1.0, 0.5, 0.16, 0, -d / 2 - 0.25, 0)
+                          .union(gbox(door_w + 1.0, 0.5, 0.08, 0, -d / 2 - 0.75, 0)))
+        parts["hardware"] = gbox(0.09, 0.07, 0.09, door_w / 2 - 0.22, -d / 2 - 0.05, 1.05)
+        fascia = None
+        for sy in (-1, 1):
+            e = gbox(2 * half, 0.14, 0.26, 0, sy * (d / 2 + p["roof_overhang"] / 2 - 0.07),
+                     eave_z - 0.13)
+            fascia = e if fascia is None else fascia.union(e)
+        parts["fascia"] = fascia.union(
+            gbox(2 * half + 0.1, 0.3, 0.18, 0, 0, h + p["roof_height"] - 0.06))
+        rafters = None
+        for sx in (-1, 1):
+            for off in (0.2, 0.5):
+                for sy in (-1, 1):
+                    rt = gbox(0.1, 0.55, 0.14, sx * (w / 2 + off),
+                              sy * (d / 2 + p["roof_overhang"] / 2 - 0.25), eave_z - 0.2)
+                    rafters = rt if rafters is None else rafters.union(rt)
+        parts["rafters"] = rafters
 
         if panes:
             glass = panes[0]
@@ -192,11 +221,13 @@ class GableBuilder:
     def _chimney(self, p: dict) -> cq.Workplane:
         w, d, h = p["width"], p["depth"], p["wall_height"]
         top = h + p["roof_height"] + 1.0
-        return (
-            cq.Workplane("XY")
-            .box(0.6, 0.6, top, centered=(True, True, False))
-            .translate((w / 4, d / 4, 0))
-        )
+        body = (cq.Workplane("XY")
+                .box(0.6, 0.6, top, centered=(True, True, False))
+                .translate((w / 4, d / 4, 0)))
+        cap = (cq.Workplane("XY")
+               .box(0.85, 0.85, 0.12, centered=(True, True, False))
+               .translate((w / 4, d / 4, top - 0.04)))
+        return body.union(cap)
 
 
 class ModernBuilder:
@@ -309,6 +340,7 @@ class ModernBuilder:
             parts["upper"] = round_vertical_edges(parts["upper"], rf, ucorners)
 
         parts["door"] = box(1.1, 0.16, 2.42, -4.6, y_front, 0.04)
+        parts["hardware"] = box(0.05, 0.06, 0.9, -4.25, y_front - 0.13, 0.9)
 
         glass = None
         for axis, cx, cy, sill, w, h, _n in openings:
@@ -328,6 +360,10 @@ class ModernBuilder:
                 else:
                     bar = box(0.12, 0.06, h + 0.02, cx, cy - w / 2 + w * i / (n + 1), sill)
                 fr = fr.union(bar)
+            if axis == "x":
+                fr = fr.union(box(w + 0.02, 0.12, 0.06, cx, cy, sill + h / 2 - 0.03))
+            else:
+                fr = fr.union(box(0.12, w + 0.02, 0.06, cx, cy, sill + h / 2 - 0.03))
             frames = fr if frames is None else frames.union(fr)
         parts["frames"] = frames
 
@@ -340,6 +376,9 @@ class ModernBuilder:
                                 u_r_z0 - rt - fascia_h + 0.05))
         parts["roofs"] = roofs
 
+        sky_z = r_z0 + main_rise * (0 - r_y0) / (r_y1 - r_y0)
+        parts["skylight"] = box(1.5, 1.1, 0.14, 1.5, 0.0, sky_z - 0.03)
+
         post_h = r_z0 - rt - 0.1
         cols = None
         for cx in (-W / 2 + 0.5, -1.5, 2.5, W / 2 - 0.5):
@@ -348,6 +387,13 @@ class ModernBuilder:
             cols = c if cols is None else cols.union(c)
         beam = box(W + 1.2, 0.14, 0.2, 0, -(D / 2 + pd - 0.7), post_h - 0.2)
         parts["columns"] = cols.union(beam)
+
+        pergola = None
+        for i in range(4):
+            sl = box(W + 1.4, 0.09, 0.05, 0, -(D / 2 + pd - 0.7) - 0.55 - 0.5 * i,
+                     post_h - 0.06)
+            pergola = sl if pergola is None else pergola.union(sl)
+        parts["pergola"] = pergola
 
         interior = box(0.25, D - 0.9, H, -2.0, 0, 0)
         interior = interior.cut(box(0.5, 1.1, 2.4, -2.0, 0, 0))
@@ -370,6 +416,13 @@ class ModernBuilder:
 
         planters = box(1.1, 0.5, 0.45, 5.6, -7.6, 0.1)
         parts["planters"] = planters.union(box(1.1, 0.5, 0.45, 7.0, -7.6, 0.1))
+        parts["soil"] = (box(0.95, 0.36, 0.06, 5.6, -7.6, 0.49)
+                         .union(box(0.95, 0.36, 0.06, 7.0, -7.6, 0.49)))
+        plants = (cq.Workplane("XY").sphere(0.17).translate((5.45, -7.62, 0.62))
+                  .union(cq.Workplane("XY").sphere(0.13).translate((5.78, -7.56, 0.6)))
+                  .union(cq.Workplane("XY").sphere(0.15).translate((6.9, -7.6, 0.61)))
+                  .union(cq.Workplane("XY").sphere(0.12).translate((7.18, -7.55, 0.58))))
+        parts["plants"] = plants
 
         lights = [[-3.9, 0.0, H * 0.7], [1.9, 0.0, H * 0.7], [ux, uy, zu + uh * 0.6]]
         return parts, lights
