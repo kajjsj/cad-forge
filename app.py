@@ -57,6 +57,35 @@ def cmd_inspect(args) -> int:
     return inspect(args.preset, args.params, with_render=args.render)
 
 
+def cmd_sunstudy(args) -> int:
+    from sim.sunstudy import print_summary, run_sunstudy
+
+    summary = run_sunstudy(
+        args.preset, args.lat, args.lon, args.date, args.hours, args.step,
+        args.tz, args.renderer, args.params)
+    print_summary(summary)
+    return 0
+
+
+def cmd_analyze(args) -> int:
+    from designs import get
+    from qa.inspect import Report
+    from sim.climate import analyze_climate
+
+    design = get(args.preset)
+    params = dict(design.PARAMS)
+    for kv in (args.params or []):
+        k, v = kv.split("=", 1)
+        params[k] = v
+    parts, _ = design.build(params)
+    report = Report()
+    stats = analyze_climate(parts, report)
+    report.print()
+    print(json.dumps({k: round(v, 2) if isinstance(v, float) else v
+                      for k, v in stats.items() if k != "slopes"}, indent=2))
+    return 1 if report.fails else 0
+
+
 def cmd_view(args) -> None:
     built = build_model(args.preset, args.params)
     scene_path, scene_url = write_scene_file(built.glb_path, args.preset, built.interior_lights)
@@ -107,6 +136,25 @@ def main(argv=None) -> int:
     p_inspect.add_argument("--render", action="store_true",
                            help="also render twice and check determinism")
     p_inspect.set_defaults(func=cmd_inspect)
+
+    p_sun = sub.add_parser("sunstudy",
+                           help="render the design across the hours of a day "
+                                "at a real place (solar position math)")
+    preset_args(p_sun)
+    p_sun.add_argument("--lat", type=float, default=40.0)
+    p_sun.add_argument("--lon", type=float, default=0.0)
+    p_sun.add_argument("--date", default="06-21", help="MM-DD (or YYYY-MM-DD)")
+    p_sun.add_argument("--hours", default="8-18", help="'8-18' or '8,12,17'")
+    p_sun.add_argument("--step", type=float, default=2.0)
+    p_sun.add_argument("--tz", type=float, default=0.0, help="UTC offset hours")
+    p_sun.add_argument("--renderer", default=None, help="override config.RENDERER")
+    p_sun.set_defaults(func=cmd_sunstudy)
+
+    p_an = sub.add_parser("analyze",
+                          help="climate proxies from the geometry: roof slopes, "
+                               "pooling risk, envelope areas")
+    preset_args(p_an)
+    p_an.set_defaults(func=cmd_analyze, params=[])
 
     p_view = sub.add_parser("view", help="serve the interactive Three.js viewer")
     preset_args(p_view)
