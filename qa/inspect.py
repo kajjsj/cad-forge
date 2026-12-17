@@ -45,6 +45,14 @@ class Report:
     def warns(self) -> int:
         return sum(1 for lvl, _ in self.lines if lvl == "WARN")
 
+    def to_dict(self, preset: str) -> dict:
+        return {
+            "preset": preset,
+            "fails": self.fails,
+            "warnings": self.warns,
+            "findings": [{"level": lvl, "message": msg} for lvl, msg in self.lines],
+        }
+
     def print(self) -> None:
         for lvl, msg in self.lines:
             print(f"[{lvl:>4}] {msg}")
@@ -277,4 +285,10 @@ def inspect(preset: str, params: dict | None = None, with_render: bool = False) 
         check_render_stability(preset, params, report)
 
     report.print()
+    out = config.OUTPUT_DIR / "inspect.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    import json
+
+    out.write_text(json.dumps(report.to_dict(preset), indent=2))
+    print(f"report saved: {out}")
     return 1 if report.fails else 0
