@@ -24,7 +24,14 @@ PARAMS = {
     "corner_fillet": 0.08,
 }
 
+DESIGN_CLASS = "modern"
+FEATURES = ("ground_transition", "entry_path", "door_casing",
+            "exterior_lighting", "glazing", "pergola",
+            "skylight", "patio", "planters")
+
 PALETTE = {
+    "foundation": {"color": "#9a958c", "roughness": 0.95, "texture": "concrete", "bump": 0.02},
+    "porch_light": {"color": "#2a2d31", "roughness": 0.4, "metalness": 0.6},
     "walls": {"color": "#a9a59d"},
     "cladding": {"color": "#b57a3d"},
     "upper": {"color": "#b57a3d"},

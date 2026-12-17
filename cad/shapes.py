@@ -392,6 +392,8 @@ class ModernBuilder:
 
         parts["door"] = box(1.1, 0.16, 2.42, -4.6, y_front, 0.04)
         parts["hardware"] = box(0.05, 0.06, 0.9, -4.25, y_front - 0.13, 0.9)
+        parts["foundation"] = box(W + 0.3, D + 0.3, 0.12, 0, 0, 0)
+        parts["porch_light"] = box(0.12, 0.1, 0.32, -3.85, y_front - 0.06, 2.05)
 
         glass = None
         for axis, cx, cy, sill, w, h, _n in openings:

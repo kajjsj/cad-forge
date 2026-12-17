@@ -20,6 +20,11 @@ PARAMS = {
     "corner_fillet": 0.1,
 }
 
+DESIGN_CLASS = "gable"
+FEATURES = ("ground_transition", "entry_path", "door_casing",
+            "exterior_lighting", "eave_trim", "rafter_tails",
+            "window_sills", "window_lintels", "shutters")
+
 PALETTE = {
     "walls": {"color": "#8a5a33", "roughness": 0.78, "texture": "wood", "bump": 0.04},
     "roof": {"color": "#3f4a3c", "roughness": 0.9, "texture": "shingles", "bump": 0.05, "uv_swap": True},

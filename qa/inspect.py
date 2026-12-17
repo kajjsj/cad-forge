@@ -21,6 +21,7 @@ import math
 
 import config
 from designs import build_model, get
+from qa import code as building_code
 
 VALID_TEXTURES = {"wood", "stucco", "shingles", "concrete", "brick"}
 COPLANAR_TOL = 5e-4
@@ -168,6 +169,37 @@ def check_contacts(parts: dict, report: Report) -> None:
         report.add("INFO", f"... and {len(pairs) - MAX_CONTACT_LINES} more contact pair(s)")
 
 
+def check_code(parts: dict, design, report: Report) -> None:
+    design_class = getattr(design, "DESIGN_CLASS", None)
+    if not design_class:
+        report.add("FAIL", "design does not declare DESIGN_CLASS")
+        return
+    if design_class not in building_code.KNOWN_CLASSES:
+        report.add("FAIL", f"unknown DESIGN_CLASS '{design_class}' "
+                           f"(known: {', '.join(building_code.KNOWN_CLASSES)})")
+        return
+    declared = getattr(design, "FEATURES", None)
+    if not declared:
+        report.add("FAIL", "design does not declare FEATURES")
+        return
+    declared = tuple(declared)
+    palette = dict(getattr(design, "PALETTE", {}))
+    required = building_code.required_features(design_class)
+    for feature in required:
+        if feature not in declared:
+            report.add("FAIL", f"code violation: class '{design_class}' requires "
+                               f"feature '{feature}' - not declared")
+    for feature in declared:
+        if feature not in building_code.FEATURE_PARTS:
+            report.add("FAIL", f"declared feature '{feature}' is not in the code")
+            continue
+        ok, msg = building_code.feature_satisfied(feature, parts, palette)
+        if ok:
+            report.add("INFO", f"code: '{feature}' satisfied by {msg}")
+        else:
+            report.add("FAIL", f"code violation: {msg}")
+
+
 def check_palette(parts: dict, design, report: Report) -> None:
     palette = dict(getattr(design, "PALETTE", {}))
     for part in parts:
@@ -286,6 +318,24 @@ def check_render_stability(preset: str, params: dict | None, report: Report) -> 
     if lum < 10:
         report.add("WARN", f"render looks almost black (mean luminance {lum:.0f}/255)")
 
+    img = frames[0]
+    gray = img.mean(axis=2)
+    black_frac = float((gray < 10).mean())
+    blown_frac = float((gray > 250).mean())
+    band = gray[gray.shape[0] // 3: 2 * gray.shape[0] // 3]
+    detail = float(band.std())
+    report.add("INFO", f"render stats: black {black_frac * 100:.0f}%, blown {blown_frac * 100:.0f}%, "
+                       f"mid-band detail (std) {detail:.1f}")
+    if black_frac > 0.35:
+        report.add("WARN", f"{black_frac * 100:.0f}% of pixels are near-black - "
+                           f"check lighting or camera angle")
+    if blown_frac > 0.1:
+        report.add("WARN", f"{blown_frac * 100:.0f}% of pixels are blown out - "
+                           f"check exposure")
+    if detail < 6:
+        report.add("WARN", f"mid-band detail is very low (std {detail:.1f}) - "
+                           f"materials may be missing or flat")
+
 
 def inspect(preset: str, params: dict | None = None, with_render: bool = False) -> int:
     report = Report()
@@ -295,6 +345,7 @@ def inspect(preset: str, params: dict | None = None, with_render: bool = False) 
     parts = raw_parts
 
     report.add("INFO", f"design '{preset}': {len(parts)} parts - {', '.join(parts)}")
+    check_code(parts, design, report)
     check_palette(parts, design, report)
     bounds = check_placement(parts, report)
     report.add("INFO", f"model size {bounds['size'][0]:.1f} x {bounds['size'][1]:.1f} "
