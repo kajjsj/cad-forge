@@ -174,8 +174,9 @@ class GableBuilder:
         parts["trim"] = trim
 
         shutters = None
+        want_shutters = bool(p.get("shutters", True))
         for axis, cx, cy, zs, ww, wh in wins:
-            if axis == "x" and cy < 0:
+            if want_shutters and axis == "x" and cy < 0:
                 for sx in (-1, 1):
                     scx = cx + sx * (ww / 2 + 0.14)
                     scy = cy - 0.045
