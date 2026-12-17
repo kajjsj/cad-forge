@@ -167,8 +167,7 @@ class GableBuilder:
             e = gbox(2 * half, 0.14, 0.26, 0, sy * (d / 2 + p["roof_overhang"] / 2 - 0.10),
                      eave_z - 0.13)
             fascia = e if fascia is None else fascia.union(e)
-        parts["fascia"] = fascia.union(
-            gbox(2 * half + 0.1, 0.3, 0.18, 0, 0, h + p["roof_height"] - 0.06))
+        parts["fascia"] = fascia
         rafters = None
         for sx in (-1, 1):
             for off in (0.2, 0.5):
