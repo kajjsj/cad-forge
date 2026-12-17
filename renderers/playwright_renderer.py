@@ -49,10 +49,13 @@ class PlaywrightRenderer:
         try:
             self._browser = self._pw.chromium.launch(**launch_kwargs)
         except PlaywrightError as e:
-            if not channel or not ("executable" in str(e).lower() or "not found" in str(e).lower()):
-                raise
-            launch_kwargs.pop("channel", None)
-            self._browser = self._pw.chromium.launch(**launch_kwargs)
+            if channel and ("executable" in str(e).lower() or "not found" in str(e).lower()):
+                raise SystemExit(
+                    f"BROWSER_CHANNEL = {channel!r} in config.py, but that browser was not found. "
+                    f"Install Google {channel.capitalize()}, or set BROWSER_CHANNEL = None "
+                    "in config.py and run: playwright install chromium"
+                ) from e
+            raise
         self._start_server()
 
     def render(self, request: RenderRequest) -> RenderResult:
