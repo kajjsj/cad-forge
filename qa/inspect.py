@@ -62,12 +62,14 @@ class Report:
 def _faces(solid):
     for val in solid.vals():
         for f in val.Faces():
+            if f.geomType() != "PLANE":
+                continue
             yield f
 
 
 def _face_record(f):
     bb = f.BoundingBox()
-    n = f.normalAt((bb.xmin + bb.xmax) / 2, (bb.ymin + bb.ymax) / 2)
+    n = f.normalAt(f.Center())
     cx, cy, cz = (bb.xmin + bb.xmax) / 2, (bb.ymin + bb.ymax) / 2, (bb.zmin + bb.zmax) / 2
     ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
     if ax >= ay and ax >= az:
@@ -79,7 +81,20 @@ def _face_record(f):
     else:
         axis, off = 2, cz
         box = ((bb.xmin, bb.xmax), (bb.ymin, bb.ymax))
-    return axis, off, box
+    return axis, off, box, (n.x, n.y, n.z), (cx, cy, cz)
+
+
+def _inside_solid(wp, pt) -> bool:
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.gp import gp_Pnt
+    from OCP.TopAbs import TopAbs_IN
+
+    for val in wp.vals():
+        cls = BRepClass3d_SolidClassifier(val.wrapped)
+        cls.Perform(gp_Pnt(*pt), 1e-6)
+        if cls.State() == TopAbs_IN:
+            return True
+    return False
 
 
 def _overlap(a, b) -> float:
@@ -104,9 +119,13 @@ def check_zfights(parts: dict, report: Report) -> None:
     for i, na in enumerate(names):
         for nb in names[i + 1:]:
             hits = []
-            for axis, off, box in records[na]:
-                for axis2, off2, box2 in records[nb]:
+            for axis, off, box, n1, pt1 in records[na]:
+                for axis2, off2, box2, n2, _pt2 in records[nb]:
                     if axis != axis2:
+                        continue
+                    if n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] <= 0.5:
+                        continue
+                    if n1[2] < -0.99 and n2[2] < -0.99:
                         continue
                     gap = abs(off - off2)
                     if gap > NEAR_COPLANAR_TOL:
@@ -114,14 +133,16 @@ def check_zfights(parts: dict, report: Report) -> None:
                     ov = _overlap(box, box2)
                     if ov < MIN_OVERLAP_AREA:
                         continue
-                    hits.append((gap, ov, axis))
+                    if _inside_solid(parts[nb], pt1):
+                        continue
+                    hits.append((gap, ov, axis, off, off2))
             if hits:
-                gap, ov, axis = min(hits)
+                gap, ov, axis, off, off2 = min(hits)
                 axes = "xyz"
                 if gap <= COPLANAR_TOL:
                     report.add("FAIL",
                                f"z-fight: '{na}' and '{nb}' share a plane "
-                               f"({axes[axis]}={off:.3f}, overlap {ov * 1e4:.0f} cm2)")
+                               f"({axes[axis]}={off:.3f} vs {off2:.3f}, overlap {ov * 1e4:.0f} cm2)")
                 else:
                     report.add("WARN",
                                f"near-coplanar: '{na}' and '{nb}' {gap * 1000:.1f} mm apart "

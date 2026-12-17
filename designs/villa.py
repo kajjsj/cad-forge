@@ -25,6 +25,7 @@ PALETTE = {
     "roof": {"color": "#3a5c7d", "roughness": 0.85, "texture": "shingles", "bump": 0.05, "uv_swap": True},
     "door": {"color": "#8b3a2f", "roughness": 0.6, "texture": "wood", "bump": 0.03},
     "chimney": {"color": "#9a8a7a", "roughness": 0.9, "texture": "brick", "bump": 0.03},
+    "flashing": {"color": "#8a8f94", "roughness": 0.35, "metalness": 0.8},
     "trim": {"color": "#f0ead9", "roughness": 0.8},
     "foundation": {"color": "#8f8577", "roughness": 0.95, "texture": "brick", "bump": 0.03},
     "walkway": {"color": "#a8a39a", "roughness": 0.95, "texture": "concrete", "bump": 0.015},
