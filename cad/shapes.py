@@ -145,7 +145,7 @@ class GableBuilder:
                 r = r.union(gbox(0.24, ww + 0.3, 0.1, cx + sx_out * 0.06, cy, zs - 0.2))
                 r = r.union(gbox(0.18, ww + 0.26, 0.12, cx + sx_out * 0.04, cy, zs + wh + 0.08))
             trim = r.union(bar) if trim is None else trim.union(r).union(bar)
-        dr = gbox(door_w + 0.26, 0.16, door_h + 0.14, 0, -d / 2 - 0.06, -0.02)
+        dr = gbox(door_w + 0.26, 0.16, door_h + 0.12, 0, -d / 2 - 0.06, 0.0)
         dr = dr.cut(gbox(door_w + 0.04, 0.5, door_h + 0.02, 0, -d / 2 - 0.02, 0.0))
         trim = dr if trim is None else trim.union(dr)
         for sx in (-1, 1):

@@ -39,7 +39,7 @@ PALETTE = {
     "hardware": {"color": "#2a2d31", "roughness": 0.35, "metalness": 0.7},
 }
 
-CAMERA = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 0.75}
+CAMERA = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 0.85}
 
 
 def build(p):

@@ -45,6 +45,12 @@ def cmd_render(args) -> None:
                       "metadata": result.metadata}, indent=2))
 
 
+def cmd_inspect(args) -> int:
+    from qa.inspect import inspect
+
+    return inspect(args.preset, args.params, with_render=args.render)
+
+
 def cmd_view(args) -> None:
     built = build_model(args.preset, args.params)
     scene_path, scene_url = write_scene_file(built.glb_path, args.preset, built.interior_lights)
@@ -83,6 +89,12 @@ def main(argv=None) -> int:
     p_render.add_argument("--frames", type=int, default=60)
     p_render.add_argument("--renderer", default=None, help="override config.RENDERER")
     p_render.set_defaults(func=cmd_render)
+
+    p_inspect = sub.add_parser("inspect", help="QA checks: z-fighting, palette, contacts, stability")
+    preset_args(p_inspect)
+    p_inspect.add_argument("--render", action="store_true",
+                           help="also render twice and check determinism")
+    p_inspect.set_defaults(func=cmd_inspect)
 
     p_view = sub.add_parser("view", help="serve the interactive Three.js viewer")
     preset_args(p_view)
