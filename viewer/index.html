@@ -204,6 +204,40 @@ function paintBrick(ctx, bctx, w, h, base) {
 
 const PAINTERS = { wood: paintWood, stucco: paintStucco, shingles: paintShingles, concrete: paintConcrete, brick: paintBrick };
 
+const imgTex = {};
+const matUpgrades = [];
+const texLoader = new THREE.TextureLoader();
+for (const n of Object.keys(PAINTERS)) {
+  const rec = { map: null, normal: null };
+  imgTex[n] = rec;
+  texLoader.load('/textures/' + n + '.png', (t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    rec.map = t;
+    upgradeMats(n);
+  });
+  texLoader.load('/textures/' + n + '_n.png', (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    rec.normal = t;
+    upgradeMats(n);
+  });
+}
+function upgradeMats(name) {
+  for (const u of matUpgrades) { if (u.m.texture === name) applyImageTex(u.mat, u.m); }
+}
+function applyImageTex(mat, m) {
+  const rec = imgTex[m.texture];
+  if (!rec) return;
+  if (rec.map) { mat.map = rec.map; mat.bumpMap = null; }
+  if (rec.normal) {
+    const s = (m.bump !== undefined ? m.bump : 0.02) * 25;
+    mat.normalMap = rec.normal;
+    mat.normalScale = new THREE.Vector2(s, s);
+    mat.bumpMap = null;
+  }
+  mat.needsUpdate = true;
+}
+
 function proceduralTexture(m) {
   const key = m.texture + '|' + m.color;
   if (texCache.has(key)) return texCache.get(key);
@@ -461,6 +495,10 @@ function applyMaterials(root, mats) {
       p.bumpScale = m.bump !== undefined ? m.bump : 0.02;
     }
     const mat = new THREE.MeshStandardMaterial(p);
+    if (m.texture && imgTex[m.texture]) {
+      applyImageTex(mat, m);
+      matUpgrades.push({ mat, m });
+    }
     if (m.emissive) {
       mat.emissive = new THREE.Color(m.emissive);
       mat.emissiveIntensity = m.emissive_intensity !== undefined ? m.emissive_intensity : 1.5;
