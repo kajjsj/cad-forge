@@ -60,6 +60,10 @@ class PlaywrightRenderer:
 
     def render(self, request: RenderRequest) -> RenderResult:
         page = self._browser.new_page(viewport={"width": request.width, "height": request.height})
+        js_errors: list = []
+        page.on("pageerror", lambda e: js_errors.append(f"pageerror: {e}"))
+        page.on("console", lambda m: js_errors.append(f"console.{m.type}: {m.text}")
+                if m.type == "error" else None)
         job_name = f"{time.strftime('%Y%m%d-%H%M%S')}-{request.output}"
         job_dir = config.RENDERS_DIR / job_name
         job_dir.mkdir(parents=True, exist_ok=True)
@@ -70,7 +74,15 @@ class PlaywrightRenderer:
             req_json.write_text(json.dumps(request.to_json(model_url)))
 
             page.goto(f"http://127.0.0.1:{self._port}{BOOTH_URL}?job=/output/renders/{job_name}")
-            page.wait_for_function("window.__booth && window.__booth.ready === true", timeout=30000)
+            try:
+                page.wait_for_function("window.__booth && window.__booth.ready === true", timeout=30000)
+            except PlaywrightError:
+                raise RuntimeError(
+                    "Booth page did not become ready in 30s. JavaScript errors seen:\n"
+                    + ("\n".join(js_errors) if js_errors else "(none captured — the page may have "
+                       "failed before scripts ran; try updating your browser or setting "
+                       "BROWSER_CHANNEL = None in config.py to use the bundled Chromium)")
+                ) from None
 
             files = []
             if request.output == "turntable":
