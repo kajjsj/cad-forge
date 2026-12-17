@@ -272,7 +272,9 @@ def check_camera(bounds: dict, vertices: list, design, report: Report) -> None:
     aspect = config.RENDER_WIDTH / config.RENDER_HEIGHT
     worst = 0.0
     for (px, py, pz) in vertices:
-        v = (px - bounds["center"][0], py - bounds["center"][1], pz - bounds["center"][2])
+        gx, gy, gz = px, pz, -py
+        v = (gx - bounds["center"][0], gy - bounds["center"][2],
+             gz + bounds["center"][1])
         depth = dist + sum(a * b for a, b in zip(v, fwd))
         if depth <= 0:
             report.add("WARN", "a model vertex is behind the camera")

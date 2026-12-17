@@ -21,6 +21,8 @@ def parts_for(cls="gable"):
 class CodeConformance(unittest.TestCase):
     def test_required_features_include_universal(self):
         for cls in code.KNOWN_CLASSES:
+            if cls in code.CLASS_BASES:
+                continue
             req = code.required_features(cls)
             for f in code.UNIVERSAL:
                 self.assertIn(f, req)

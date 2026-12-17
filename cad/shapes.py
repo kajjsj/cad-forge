@@ -553,6 +553,182 @@ class ModernBuilder:
         return parts, lights
 
 
+class JetBuilder:
+    """Business jet: lofted fuselage with an upswept tail cone, swept wings
+    with winglets, a T-tail, rear-fuselage engine nacelles on pylons,
+    tricycle landing gear, glazed cockpit visor and cabin windows — all
+    exact CSG, exported as named parts. Forward is +X, up is +Z, the wings
+    span along Y; every dimension comes from params.
+    """
+
+    def parts(self, p: dict) -> tuple[dict[str, cq.Workplane], list]:
+        L = p["length"]
+        R = p["radius"]
+        nose = p["nose_len"]
+        tail = p["tail_len"]
+        rise = p["tail_rise"]
+        tr = p["tail_r"]
+        deck = p["deck_z"]
+        span = p["span"]
+        sweep = math.radians(p["wing_sweep_deg"])
+        wcr = p["wing_chord_root"]
+        wct = p["wing_chord_tip"]
+        wth = p["wing_thickness"]
+        dih = math.radians(p["wing_dihedral_deg"])
+        wing_x = p["wing_x"]
+        wl_h = p["winglet_h"]
+        fin_h = p["fin_h"]
+        stab_span = p["stab_span"]
+        eng_len = p["engine_len"]
+        eng_r = p["engine_r"]
+        n_win = int(p.get("windows", 8))
+
+        def box(dx, dy, dz, cx=0.0, cy=0.0, cz=0.0):
+            return (cq.Workplane("XY")
+                    .box(dx, dy, dz, centered=(True, True, False))
+                    .translate((cx, cy, cz)))
+
+        secs = [
+            (0.0, 0.03, deck),
+            (nose * 0.3, R * 0.55, deck),
+            (nose * 0.7, R * 0.92, deck),
+            (nose * 1.15, R, deck),
+            (L - tail, R, deck),
+            (L - tail * 0.55, R * 0.72, deck + rise * 0.45),
+            (L - tail * 0.22, R * 0.47, deck + rise * 0.82),
+            (L, tr, deck + rise),
+        ]
+        px, pcz = secs[0][0], secs[0][2]
+        prof = (cq.Workplane("YZ").workplane(offset=px)
+                .center(0, pcz).circle(secs[0][1]))
+        for x, r, cz in secs[1:]:
+            prof = (prof.workplane(offset=x - px)
+                    .center(0, cz - pcz).circle(r))
+            px, pcz = x, cz
+        fuselage = prof.loft(ruled=False)
+
+        ws_x = nose * 1.05
+        ws_cut = (box(0.95, R * 2.6, R * 1.2)
+                  .rotate((0, 0, 0), (0, 1, 0), -30)
+                  .translate((ws_x, 0, deck + R * 0.5)))
+        fuselage = fuselage.cut(ws_cut)
+        glass = (box(0.85, R * 1.5, R * 1.05)
+                 .rotate((0, 0, 0), (0, 1, 0), -30)
+                 .translate((ws_x, 0, deck + R * 0.47)))
+
+        win_x0, win_x1 = nose + 1.4, L - tail - 0.6
+        holes = None
+        for i in range(n_win):
+            cx = win_x0 + i * (win_x1 - win_x0) / max(1, n_win - 1)
+            hole = box(0.24, R * 2.6, 0.34, cx, 0, deck + 0.32)
+            holes = hole if holes is None else holes.union(hole)
+            pane = box(0.18, R * 1.7, 0.30, cx, 0, deck + 0.32)
+            glass = glass.union(pane)
+        fuselage = fuselage.cut(holes)
+
+        door_x = nose + 0.55
+        door_cut = box(0.9, 1.4, 1.35, door_x, -0.4, deck - 0.05)
+        fuselage = fuselage.cut(door_cut)
+        door = None
+        for jamb_dx, jamb_dz, jx, jz in (
+                (0.09, 1.45, door_x - 0.47, deck - 0.04),
+                (0.09, 1.45, door_x + 0.47, deck - 0.04),
+                (1.03, 0.09, door_x, deck + 0.63)):
+            fr = box(jamb_dx, 0.18, jamb_dz, jx, -0.86, jz)
+            door = fr if door is None else door.union(fr)
+
+        def slab(y0, y1, le0, chord0, chord1, thick, angle):
+            swept = (y1 - y0) * math.tan(sweep if angle == "wing" else
+                                         math.radians(30.0))
+            pts = [(le0, y0), (le0 - swept, y1),
+                   (le0 - swept - chord1, y1), (le0 - chord0, y0)]
+            return (cq.Workplane("XY")
+                    .polyline(pts).close()
+                    .extrude(thick)
+                    .translate((0, 0, -thick / 2))
+                    .rotate((0, 0, 0), (1, 0, 0),
+                            (1 if y1 > 0 else -1) * math.degrees(dih)))
+
+        wings = None
+        for sx in (-1, 1):
+            w = slab(sx * R * 0.5, sx * span / 2,
+                     wing_x + wcr / 2, wcr, wct, wth, "wing")
+            w = w.translate((0, 0, deck - R * 0.3))
+            tip_y = sx * span / 2 * math.cos(dih)
+            tip_z = deck - R * 0.3 + span / 2 * math.sin(dih)
+            tip_le = wing_x + wcr / 2 - (span / 2 - R * 0.5) * math.tan(sweep)
+            wl = (cq.Workplane("XZ")
+                  .polyline([(tip_le, 0.0), (tip_le - 0.55, wl_h),
+                             (tip_le - 1.45, wl_h), (tip_le - wct, 0.0)])
+                  .close()
+                  .extrude(0.09)
+                  .translate((0, sx * (abs(tip_y) - 0.045), tip_z)))
+            w = w.union(wl)
+            wings = w if wings is None else wings.union(w)
+        parts_w = wings
+
+        fin_x = L - tail * 0.5
+        fin_z0 = deck + 0.5
+        fin = (cq.Workplane("XZ")
+               .polyline([(fin_x + 1.5, fin_z0),
+                          (fin_x + 1.5 - math.tan(math.radians(38)) * fin_h,
+                           fin_z0 + fin_h),
+                          (fin_x + 1.5 - math.tan(math.radians(38)) * fin_h
+                           - 1.5, fin_z0 + fin_h),
+                          (fin_x - 1.5, fin_z0)])
+               .close()
+               .extrude(0.13)
+               .translate((0, -0.065, 0)))
+
+        stab_z = fin_z0 + fin_h - 0.15
+        stab_le = fin_x + 0.9
+        stab = None
+        for sx in (-1, 1):
+            s = slab(sx * 0.2, sx * stab_span / 2, stab_le, 1.7, 0.8,
+                     0.12, "stab")
+            s = s.translate((0, 0, stab_z))
+            stab = s if stab is None else stab.union(s)
+
+        engines = None
+        eng_x = fin_x - eng_len * 0.55
+        for sx in (-1, 1):
+            nac = (cq.Workplane("YZ").workplane(offset=eng_x)
+                   .center(0, deck + 0.05).circle(eng_r).extrude(eng_len))
+            nac = nac.cut(cq.Workplane("YZ").workplane(offset=eng_x + eng_len * 0.45)
+                          .center(0, deck + 0.05).circle(eng_r * 0.7)
+                          .extrude(eng_len * 0.6))
+            pylon = box(1.1, 0.5, 0.35, eng_x + eng_len * 0.35,
+                        sx * (R + eng_r * 0.35), deck - 0.12)
+            e = nac.union(pylon)
+            engines = e if engines is None else engines.union(e)
+
+        gear = None
+        nose_strut = (cq.Workplane("XY", origin=(nose + 1.05, 0, 0.15))
+                      .circle(0.045).extrude(0.85))
+        nose_wheel = (cq.Workplane("XZ", origin=(nose + 1.05, 0.15, 0.2))
+                      .circle(0.2).extrude(0.12))
+        gear = nose_strut.union(nose_wheel)
+        for sx in (-1, 1):
+            st = (cq.Workplane("XY", origin=(wing_x - 0.4, sx * 1.1, 0.25))
+                  .circle(0.05).extrude(0.75))
+            wh = (cq.Workplane("XZ", origin=(wing_x - 0.4, sx * 1.1 + 0.14, 0.27))
+                  .circle(0.27).extrude(0.14))
+            gear = gear.union(st).union(wh)
+
+        parts = {
+            "fuselage": fuselage,
+            "glass": glass,
+            "wings": parts_w,
+            "fin": fin,
+            "stabilizer": stab,
+            "engines": engines,
+            "gear": gear,
+            "door": door,
+        }
+        lights = [[nose + 2.2, 0.0, deck], [wing_x, 0.0, deck]]
+        return parts, lights
+
+
 def export_gltf(parts: dict[str, cq.Workplane], out_path: str | None) -> Path:
     out = Path(out_path) if out_path else config.MODELS_DIR / "house.glb"
     out.parent.mkdir(parents=True, exist_ok=True)

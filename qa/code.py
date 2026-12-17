@@ -36,6 +36,20 @@ CLASSES = {
         "glazing",
         "landscaping",
     ),
+    "jet": (),
+}
+
+# Classes whose required features fully replace the universal (building)
+# baseline — non-building designs declare their own feature set.
+CLASS_BASES = {
+    "jet": (
+        "flight_surfaces",
+        "propulsion",
+        "cockpit_glazing",
+        "cabin_windows",
+        "landing_gear",
+        "entry_door",
+    ),
 }
 
 KNOWN_CLASSES = tuple(CLASSES)
@@ -59,10 +73,18 @@ FEATURE_PARTS = {
     "skylight": ("skylight",),
     "patio": ("patio", "deck"),
     "planters": ("planters",),
+    "flight_surfaces": ("wings", "stabilizer", "fin"),
+    "propulsion": ("engines",),
+    "cockpit_glazing": ("glass",),
+    "cabin_windows": ("glass",),
+    "landing_gear": ("gear",),
+    "entry_door": ("door",),
 }
 
 
 def required_features(design_class: str) -> tuple:
+    if design_class in CLASS_BASES:
+        return CLASS_BASES[design_class]
     if design_class not in CLASSES:
         return UNIVERSAL
     return UNIVERSAL + CLASSES[design_class]
