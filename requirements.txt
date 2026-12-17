@@ -2,3 +2,5 @@ cadquery>=2.4
 trimesh>=4.0
 numpy
 playwright>=1.40
+# Level 3 photo-real renderer (optional): install Blender 4.x separately,
+# keep it on PATH, then run: python app.py render --renderer blender

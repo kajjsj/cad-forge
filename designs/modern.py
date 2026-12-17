@@ -1,0 +1,47 @@
+"""Two-story modern house: cantilevered volumes with a cedar / stucco
+cladding split, sloped shed roofs with dark fascia, mullioned glass
+walls, columned patio, planters and stairs."""
+
+from cad.shapes import ModernBuilder
+
+PARAMS = {
+    "width": 12.0,
+    "depth": 9.0,
+    "ground_h": 3.2,
+    "upper_width": 8.0,
+    "upper_depth": 8.0,
+    "upper_h": 2.8,
+    "patio_depth": 4.0,
+    "upper_cantilever_x": 1.0,
+    "upper_cantilever_y": 2.4,
+    "roof_t": 0.45,
+    "stucco_frac": 0.45,
+    "main_roof_rise": 0.34,
+    "upper_roof_rise": 0.3,
+    "fascia_h": 0.4,
+    "partitions": 1,
+    "stairs": True,
+    "corner_fillet": 0.08,
+}
+
+PALETTE = {
+    "walls": {"color": "#a9a59d", "roughness": 0.92, "texture": "stucco", "bump": 0.018},
+    "cladding": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.02},
+    "upper": {"color": "#b57a3d", "roughness": 0.72, "texture": "wood", "bump": 0.02},
+    "roofs": {"color": "#2e3338", "roughness": 0.5, "metalness": 0.45},
+    "frames": {"color": "#23262b", "roughness": 0.4, "metalness": 0.6},
+    "columns": {"color": "#2e3338", "roughness": 0.45, "metalness": 0.55},
+    "door": {"color": "#23262b", "roughness": 0.4, "metalness": 0.5},
+    "glass": {"color": "#aac6d8", "opacity": 0.42, "roughness": 0.05, "metalness": 0.0},
+    "interior": {"color": "#efe9df", "roughness": 0.92},
+    "floor": {"color": "#a97e4f", "roughness": 0.55, "texture": "wood", "bump": 0.01},
+    "stairs": {"color": "#a97e4f", "roughness": 0.55, "texture": "wood", "bump": 0.01},
+    "patio": {"color": "#c9c4bc", "roughness": 0.95, "texture": "concrete", "bump": 0.02},
+    "planters": {"color": "#3a3f45", "roughness": 0.8},
+}
+
+CAMERA = {"azimuth_deg": 18.0, "elevation_deg": 12.0, "distance_factor": 1.0}
+
+
+def build(p):
+    return ModernBuilder().parts(p)

@@ -10,20 +10,25 @@ rendering backend can be changed without touching application code.
 ## Architecture
 
 ```
-Python app (the boss, app.py)
-        │  BuilderRequest ─▶ BuilderResult
+Python app (the boss, app.py)  ← CLI flags / --preset --param
+        │  design name + recipe parameters
         ▼
-cad/  OpenCascade via CadQuery (the brain: exact B-REP, CSG booleans)
-        │  exports one standard geometry format: glTF
+designs/  the CD slot — one file per design (PARAMS + PALETTE + CAMERA + build),
+        │  auto-discovered; adding a design = adding one file
         ▼
-scene/  shared stage description (model + camera + lights as data)
+cad/shapes.py  the brain (exact B-REP, CSG booleans via CadQuery/OpenCascade)
+        │  GableBuilder · ModernBuilder · shared export_gltf() → .glb (Y-up)
+        ▼
+scene/scene_builder.py  the stage description (data only: camera, lights,
+        │  ground, environment — palettes/cameras read from the design)
         │
-        ├── viewer/index.html  ── Three.js display case (interactive, browser)
-        └── renderers/          photo booth (headless, swappable)
+        ├── viewer/index.html  Three.js display case (interactive, browser)
+        └── renderers/         photo booth (headless, swappable)
               ├── base.py                  the order form (Renderer protocol)
               ├── playwright_renderer.py   option (a): Playwright + Chromium + Three.js
               ├── pyrender_renderer.py     option (b): stub
-              └── node_sidecar_renderer.py option (c): stub
+              ├── node_sidecar_renderer.py option (c): stub
+              └── blender_renderer.py      option (d): Blender + Cycles path tracer
 ```
 
 Design rules:
@@ -45,12 +50,14 @@ imported and displayed, not synthesized.
 
 ```
 cad-forge/
-├── app.py                  CLI: build + view + render
+├── app.py                  CLI: build + render + view
 ├── config.py               renderer switch + defaults
+├── designs/                one file per design (params + palette + camera + build)
 ├── cad/                    parametric builders (CadQuery) → glTF
 ├── scene/                  scene description (camera, lights, output)
 ├── renderers/              headless renderers + Renderer protocol
-├── viewer/                 Three.js browser display case
+├── render_assets/booth.html  headless Three.js photo booth page
+├── viewer/                 Three.js browser display case (+ vendored three.js)
 └── output/                 generated models and renders (git-ignored)
 ```
 
@@ -60,10 +67,36 @@ cad-forge/
 pip install -r requirements.txt
 playwright install chromium
 
-python app.py build --preset default            # build house → output/house.glb
+python app.py build --preset default            # build house → output/models/house.glb
 python app.py render --preset default           # headless render → output/renders/
 python app.py view --preset default             # serve interactive viewer
 ```
+
+Optional photo-real renderer (Level 3): install [Blender](https://www.blender.org)
+4.x and make sure `blender` is on PATH, then:
+
+```bash
+python app.py render --preset default --renderer blender
+```
+
+## Realism ladder
+
+- **Level 1 — materials & lighting** (no new deps): palettes carry full PBR
+  (`roughness`, `metalness`, procedural `texture`: wood / stucco / shingles /
+  concrete, plus `bump`); the viewer and booth use equirect sky IBL
+  (PMREM environment), ACES tone mapping, soft shadows and SSAO. Box-projected
+  UVs are generated in the browser when the glTF has none, so textures work on
+  any B-REP export.
+- **Level 2 — geometry polish**: `corner_fillet` param rounds the vertical
+  wall corners in the recipes (fails soft per edge).
+- **Level 3 — photoreal**: `blender_renderer.py` renders the same
+  RenderRequest with Cycles (global illumination, denoising, AgX, procedural
+  material nodes, stills or turntable). Slow but photoreal.
+
+Per-design tuning knobs (in any `designs/*.py` PALETTE): `roughness`,
+`metalness`, `texture` (`wood` | `stucco` | `shingles` | `concrete`), `bump`,
+`tex_scale`, `opacity`; environment: `env_intensity`, `exposure`, `ssao`,
+`trees`, `sky_top`, `sky_bottom`, `grass`.
 
 ## Status
 

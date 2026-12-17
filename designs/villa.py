@@ -1,0 +1,37 @@
+"""Spacious villa: wide gable house, many windows, two rooms."""
+
+from cad.shapes import GableBuilder
+
+PARAMS = {
+    "width": 16.0,
+    "depth": 10.0,
+    "wall_height": 3.8,
+    "door_width": 1.4,
+    "door_height": 2.5,
+    "windows_front": 3,
+    "windows_sides": 2,
+    "window_width": 1.6,
+    "window_height": 1.4,
+    "window_sill": 1.0,
+    "roof_overhang": 0.7,
+    "roof_height": 2.6,
+    "chimney": True,
+    "partitions": 1,
+    "corner_fillet": 0.12,
+}
+
+PALETTE = {
+    "walls": {"color": "#f5efe0", "roughness": 0.92, "texture": "stucco", "bump": 0.02},
+    "roof": {"color": "#2f4d6b", "roughness": 0.85, "texture": "shingles", "bump": 0.03},
+    "door": {"color": "#8b3a2f", "roughness": 0.6, "texture": "wood", "bump": 0.015},
+    "chimney": {"color": "#c9c4bc", "roughness": 0.95, "texture": "stucco", "bump": 0.02},
+    "glass": {"color": "#aac6d8", "opacity": 0.45, "roughness": 0.06, "metalness": 0.0},
+    "interior": {"color": "#efe9df", "roughness": 0.92},
+    "floor": {"color": "#9b7653", "roughness": 0.55, "texture": "wood", "bump": 0.01},
+}
+
+CAMERA = {"azimuth_deg": 30.0, "elevation_deg": 20.0, "distance_factor": 1.0}
+
+
+def build(p):
+    return GableBuilder().parts(p)

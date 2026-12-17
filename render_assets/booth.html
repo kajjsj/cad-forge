@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>cad-forge photo booth</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/viewer/vendor/three.module.min.js",
+    "three/addons/": "/viewer/vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const params = new URLSearchParams(location.search);
+const job = params.get('job') || '';
+const request = await (await fetch(job + '/request.json')).json();
+
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+function skyTexture(top, bottom) {
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, top);
+  g.addColorStop(0.55, bottom);
+  g.addColorStop(1, bottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 2, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function grassTexture(color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 256, 256);
+  const rng = makeRng(7);
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = rng() < 0.5 ? 'rgba(85,125,55,0.3)' : 'rgba(150,180,100,0.25)';
+    ctx.beginPath();
+    ctx.arc(rng() * 256, rng() * 256, rng() * 2.5 + 0.8, 0, 7);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(10, 10);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, ((n >> 16) & 255) * f);
+  const g = Math.min(255, ((n >> 8) & 255) * f);
+  const b = Math.min(255, (n & 255) * f);
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+
+const texCache = new Map();
+
+function paintWood(ctx, bctx, w, h, base) {
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, w, h);
+  const rng = makeRng(11);
+  const planks = 5;
+  const pw = w / planks;
+  for (let i = 0; i < planks; i++) {
+    ctx.fillStyle = shade(base, 0.82 + rng() * 0.36);
+    ctx.fillRect(i * pw, 0, pw, h);
+    ctx.strokeStyle = 'rgba(60,35,15,0.28)';
+    for (let g = 0; g < 20; g++) {
+      ctx.lineWidth = 0.6 + rng();
+      const gx = i * pw + rng() * pw;
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.bezierCurveTo(gx + (rng() - 0.5) * 8, h * 0.33, gx + (rng() - 0.5) * 8, h * 0.66, gx + (rng() - 0.5) * 5, h);
+      ctx.stroke();
+      bctx.strokeStyle = 'rgba(30,30,30,0.35)';
+      bctx.lineWidth = 1;
+      bctx.beginPath();
+      bctx.moveTo(gx, 0);
+      bctx.lineTo(gx, h);
+      bctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(30,18,8,0.5)';
+    ctx.fillRect(i * pw - 1, 0, 2, h);
+    bctx.fillStyle = '#404040';
+    bctx.fillRect(i * pw - 1, 0, 2, h);
+  }
+}
+
+function paintStucco(ctx, bctx, w, h, base) {
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  const rng = makeRng(23);
+  for (let i = 0; i < 2600; i++) {
+    const f = 0.86 + rng() * 0.28;
+    ctx.fillStyle = shade(base, f).replace('rgb', 'rgba').replace(')', ',0.35)');
+    ctx.beginPath();
+    ctx.arc(rng() * w, rng() * h, rng() * 2.4 + 0.6, 0, 7);
+    ctx.fill();
+    const g = 90 + rng() * 110;
+    bctx.fillStyle = `rgba(${g | 0},${g | 0},${g | 0},0.5)`;
+    bctx.beginPath();
+    bctx.arc(rng() * w, rng() * h, rng() * 2.2 + 0.5, 0, 7);
+    bctx.fill();
+  }
+}
+
+function paintShingles(ctx, bctx, w, h, base) {
+  ctx.fillStyle = shade(base, 0.7);
+  ctx.fillRect(0, 0, w, h);
+  bctx.fillStyle = '#606060';
+  bctx.fillRect(0, 0, w, h);
+  const rng = makeRng(31);
+  const rows = 8, cols = 8;
+  const rh = h / rows, cw = w / cols;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * cw / 2;
+    for (let c = -1; c < cols; c++) {
+      const x = c * cw + off, y = r * rh;
+      ctx.fillStyle = shade(base, 0.78 + rng() * 0.42);
+      ctx.fillRect(x + 1, y + 1, cw - 2, rh - 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(x + 1, y + rh - 4, cw - 2, 3);
+      bctx.fillStyle = '#b0b0b0';
+      bctx.fillRect(x + 1, y + 1, cw - 2, rh - 5);
+      bctx.fillStyle = '#303030';
+      bctx.fillRect(x + 1, y + rh - 4, cw - 2, 3);
+    }
+  }
+}
+
+function paintConcrete(ctx, bctx, w, h, base) {
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  const rng = makeRng(47);
+  for (let i = 0; i < 1800; i++) {
+    const f = 0.88 + rng() * 0.26;
+    ctx.fillStyle = shade(base, f).replace('rgb', 'rgba').replace(')', ',0.4)');
+    ctx.beginPath();
+    ctx.arc(rng() * w, rng() * h, rng() * 1.6 + 0.4, 0, 7);
+    ctx.fill();
+    const g = 80 + rng() * 130;
+    bctx.fillStyle = `rgba(${g | 0},${g | 0},${g | 0},0.4)`;
+    bctx.beginPath();
+    bctx.arc(rng() * w, rng() * h, rng() * 1.5 + 0.4, 0, 7);
+    bctx.fill();
+  }
+}
+
+const PAINTERS = { wood: paintWood, stucco: paintStucco, shingles: paintShingles, concrete: paintConcrete };
+
+function proceduralTexture(m) {
+  const key = m.texture + '|' + m.color;
+  if (texCache.has(key)) return texCache.get(key);
+  const w = 256, h = 256;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const b = document.createElement('canvas');
+  b.width = w; b.height = h;
+  const painter = PAINTERS[m.texture];
+  if (painter) painter(c.getContext('2d'), b.getContext('2d'), w, h, m.color || '#888888');
+  const out = {};
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  out.map = map;
+  out.bumpMap = new THREE.CanvasTexture(b);
+  texCache.set(key, out);
+  return out;
+}
+
+function boxProjectUVs(geom, scale) {
+  const pos = geom.attributes.position;
+  const idx = geom.index;
+  const triCount = (idx ? idx.count : pos.count);
+  const uv = new Float32Array(pos.count * 2);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const ab = new THREE.Vector3(), ac = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < triCount; i += 3) {
+    const i0 = idx ? idx.getX(i) : i;
+    const i1 = idx ? idx.getX(i + 1) : i + 1;
+    const i2 = idx ? idx.getX(i + 2) : i + 2;
+    a.fromBufferAttribute(pos, i0);
+    b.fromBufferAttribute(pos, i1);
+    c.fromBufferAttribute(pos, i2);
+    ab.subVectors(b, a);
+    ac.subVectors(c, a);
+    n.crossVectors(ab, ac);
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    for (const [vi, v] of [[i0, a], [i1, b], [i2, c]]) {
+      let u, v2;
+      if (ax >= ay && ax >= az) { u = v.z; v2 = v.y; }
+      else if (ay >= az) { u = v.x; v2 = v.z; }
+      else { u = v.x; v2 = v.y; }
+      uv[vi * 2] = u * scale;
+      uv[vi * 2 + 1] = v2 * scale;
+    }
+  }
+  geom.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function skyEquirect(top, bottom, sunAzDeg, sunElDeg) {
+  const w = 512, h = 256;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, top);
+  g.addColorStop(0.6, bottom);
+  g.addColorStop(1, '#8a977a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  const u = (((sunAzDeg - 90) % 360) + 360) % 360 / 360;
+  const v = 1 - Math.min(Math.max(sunElDeg / 90, 0.02), 0.98);
+  const x = u * w, y = v * h;
+  const rg = ctx.createRadialGradient(x, y, 0, x, y, 70);
+  rg.addColorStop(0, 'rgba(255,250,235,1)');
+  rg.addColorStop(0.3, 'rgba(255,240,205,0.55)');
+  rg.addColorStop(1, 'rgba(255,240,205,0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(x - 80, y - 80, 160, 160);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function pineTree(rng) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.14, 0.7, 6),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.9 })
+  );
+  trunk.position.y = 0.35;
+  g.add(trunk);
+  let y = 0.7;
+  for (const [r, h] of [[0.75, 1.1], [0.55, 0.9], [0.35, 0.7]]) {
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(r, h, 7),
+      new THREE.MeshStandardMaterial({ color: rng() < 0.5 ? 0x3e6b35 : 0x4a7a3c, roughness: 0.9 })
+    );
+    cone.position.y = y + h / 2;
+    g.add(cone);
+    y += h * 0.55;
+  }
+  return g;
+}
+
+function blobTree(rng) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1, 0.16, 1.0, 6),
+    new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.9 })
+  );
+  trunk.position.y = 0.5;
+  g.add(trunk);
+  const leaf = new THREE.MeshStandardMaterial({ color: rng() < 0.5 ? 0x5d8a42 : 0x6f9a4b, roughness: 0.9 });
+  for (const [dx, dy, dz, r] of [[0, 1.6, 0, 0.85], [0.45, 1.25, 0.2, 0.55], [-0.4, 1.35, -0.25, 0.6]]) {
+    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leaf);
+    blob.position.set(dx, dy, dz);
+    g.add(blob);
+  }
+  return g;
+}
+
+function addEnvironment(scene, env, bbox, ground) {
+  const skyTop = (env && env.sky_top) || '#5aa7e0';
+  const skyBottom = (env && env.sky_bottom) || '#dfe7ef';
+  const grass = (env && env.grass) || '#7da05f';
+
+  scene.background = skyTexture(skyTop, skyBottom);
+  scene.fog = new THREE.Fog(skyBottom, 70, 170);
+  ground.material.map = grassTexture(grass);
+  ground.material.color = new THREE.Color(0xffffff);
+  ground.material.needsUpdate = true;
+
+  const rng = makeRng(42);
+  const n = (env && env.trees !== undefined) ? env.trees : 16;
+  if (n <= 0) return;
+  const cx = (bbox.min.x + bbox.max.x) / 2;
+  const cz = (bbox.min.z + bbox.max.z) / 2;
+  const rad = Math.max(bbox.max.x - bbox.min.x, bbox.max.z - bbox.min.z);
+  for (let i = 0; i < n; i++) {
+    const ang = rng() * Math.PI * 2;
+    const dist = rad * 0.85 + rng() * rad * 1.5;
+    const tree = rng() < 0.55 ? pineTree(rng) : blobTree(rng);
+    tree.position.set(cx + Math.cos(ang) * dist, 0, cz + Math.sin(ang) * dist);
+    tree.rotation.y = rng() * Math.PI * 2;
+    tree.scale.setScalar(0.8 + rng() * 1.1);
+    tree.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    scene.add(tree);
+  }
+}
+
+const L = request.lights;
+const envCfg = request.environment || {};
+const envIntensity = envCfg.env_intensity !== undefined ? envCfg.env_intensity : 1.0;
+const exposure = envCfg.exposure !== undefined ? envCfg.exposure : 1.1;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(L.background_color);
+
+const camera = new THREE.PerspectiveCamera(45, request.width / request.height, 0.1, 1000);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(request.width, request.height);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = exposure;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const sunAz = THREE.MathUtils.degToRad(L.sun_azimuth_deg !== undefined ? L.sun_azimuth_deg : 45);
+const sunEl = THREE.MathUtils.degToRad(L.sun_elevation_deg !== undefined ? L.sun_elevation_deg : 55);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromEquirectangular(
+  skyEquirect(envCfg.sky_top || '#5aa7e0', envCfg.sky_bottom || '#dfe7ef',
+    L.sun_azimuth_deg || 45, L.sun_elevation_deg || 55)
+).texture;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x777788, L.hemisphere_intensity);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xffffff, L.sun_intensity);
+sun.position.set(Math.cos(sunEl) * Math.cos(sunAz), Math.sin(sunEl), Math.cos(sunEl) * Math.sin(sunAz)).multiplyScalar(30);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -25; sun.shadow.camera.right = 25;
+sun.shadow.camera.top = 25; sun.shadow.camera.bottom = -25;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 4;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: new THREE.Color(request.ground_color || '#7da05f'), roughness: 0.95, envMapIntensity: envIntensity })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.01;
+ground.receiveShadow = true;
+scene.add(ground);
+
+let model = null;
+let center = new THREE.Vector3();
+let radius = 1;
+
+await new Promise((resolve, reject) => {
+  new GLTFLoader().load(request.model_url,
+    (gltf) => { model = gltf.scene; scene.add(model); resolve(); },
+    undefined,
+    (err) => reject(err)
+  );
+});
+
+const box = new THREE.Box3().setFromObject(model);
+box.getCenter(center);
+radius = box.getSize(new THREE.Vector3()).length() / 2;
+addEnvironment(scene, envCfg, box, ground);
+
+model.traverse((o) => {
+  if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+});
+
+function applyMaterials(root, materials) {
+  if (!materials) return;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    let name = o.name;
+    let node = o.parent;
+    while (node && !materials[name]) { name = node.name; node = node.parent; }
+    const m = materials[name];
+    if (!m) return;
+    if (!o.geometry.attributes.uv) {
+      boxProjectUVs(o.geometry, 0.35 * (m.tex_scale || 1));
+    }
+    const p = {
+      color: new THREE.Color(m.color),
+      roughness: m.roughness !== undefined ? m.roughness : 0.85,
+      metalness: m.metalness !== undefined ? m.metalness : 0.0,
+      envMapIntensity: envIntensity,
+    };
+    if (m.texture) {
+      const t = proceduralTexture(m);
+      p.map = t.map;
+      p.bumpMap = t.bumpMap;
+      p.bumpScale = m.bump !== undefined ? m.bump : 0.02;
+    }
+    const mat = new THREE.MeshStandardMaterial(p);
+    if (m.opacity !== undefined && m.opacity < 1) { mat.transparent = true; mat.opacity = m.opacity; }
+    o.material = mat;
+  });
+}
+applyMaterials(model, request.materials);
+
+let composer = null;
+const ssaoEnabled = (envCfg.ssao !== false) && request.output !== 'turntable';
+if (ssaoEnabled) {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const ssaoPass = new SSAOPass(scene, camera, request.width, request.height);
+  ssaoPass.kernelRadius = Math.max(0.25, radius * 0.05);
+  ssaoPass.minDistance = 0.0008;
+  ssaoPass.maxDistance = Math.max(0.05, radius * 0.04);
+  composer.addPass(ssaoPass);
+  composer.addPass(new OutputPass());
+  composer.setSize(request.width, request.height);
+}
+
+function renderFrame() {
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
+}
+
+const target = new THREE.Vector3(center.x, center.y + (request.camera.target_z_offset || 0), center.z);
+
+function setCamera(azimuthDeg, elevationDeg, distanceFactor) {
+  const az = THREE.MathUtils.degToRad(azimuthDeg);
+  const el = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(elevationDeg, 1, 89));
+  const dist = radius * 2.4 * (distanceFactor || 1);
+  camera.position.set(
+    target.x + dist * Math.cos(el) * Math.sin(az),
+    target.y + dist * Math.sin(el),
+    target.z + dist * Math.cos(el) * Math.cos(az)
+  );
+  camera.lookAt(target);
+  renderFrame();
+}
+
+window.__booth = {
+  ready: true,
+  setCamera
+};
+setCamera(request.camera.azimuth_deg, request.camera.elevation_deg, request.camera.distance_factor);
+</script>
+</body>
+</html>

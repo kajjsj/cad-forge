@@ -1,0 +1,38 @@
+"""Small wood cabin: single room, low gable roof, no chimney."""
+
+from cad.shapes import GableBuilder
+
+PARAMS = {
+    "width": 7.0,
+    "depth": 6.0,
+    "wall_height": 2.8,
+    "door_width": 1.0,
+    "door_height": 2.1,
+    "windows_front": 1,
+    "windows_sides": 0,
+    "window_width": 1.0,
+    "window_height": 1.0,
+    "window_sill": 0.9,
+    "roof_overhang": 0.7,
+    "roof_height": 1.8,
+    "chimney": False,
+    "partitions": 0,
+    "corner_fillet": 0.1,
+}
+
+PALETTE = {
+    "walls": {"color": "#8a5a33", "roughness": 0.78, "texture": "wood", "bump": 0.02},
+    "roof": {"color": "#3f4a3c", "roughness": 0.9, "texture": "shingles", "bump": 0.03},
+    "door": {"color": "#5b3a24", "roughness": 0.65, "texture": "wood", "bump": 0.015},
+    "chimney": {"color": "#6f6f6f", "roughness": 0.95, "texture": "stucco", "bump": 0.02},
+    "trim": {"color": "#d8b98a", "roughness": 0.7, "texture": "wood", "bump": 0.012},
+    "glass": {"color": "#aac6d8", "opacity": 0.45, "roughness": 0.06, "metalness": 0.0},
+    "interior": {"color": "#d9c9ae", "roughness": 0.92},
+    "floor": {"color": "#6f4e2d", "roughness": 0.55, "texture": "wood", "bump": 0.01},
+}
+
+CAMERA = {"azimuth_deg": 35.0, "elevation_deg": 22.0, "distance_factor": 1.0}
+
+
+def build(p):
+    return GableBuilder().parts(p)
