@@ -63,24 +63,35 @@ class GableBuilder:
         wins = []
         win_w, win_h, sill = p["window_width"], p["window_height"], p["window_sill"]
         clear = door_w / 2 + win_w / 2 + 0.3
+        arch = float(p.get("window_arch", 0))
+
+        def cyl_y(r: float, depth: float) -> cq.Workplane:
+            c = cq.Workplane("XZ").circle(r).extrude(depth)
+            bb = c.val().BoundingBox()
+            return c.translate((0, -(bb.ymax + bb.ymin) / 2, 0))
+
+        def win_cutter(ww: float, wh: float, depth: float) -> cq.Workplane:
+            c = cq.Workplane("XY").box(ww, depth, wh, centered=(True, True, False))
+            if arch > 0:
+                top_r = ww / 2
+                top_z = wh - top_r * (1 - min(arch, 1.0))
+                c = c.union(cyl_y(top_r, depth + 0.4).translate((0, 0, top_z)))
+            return c
 
         nf = int(p["windows_front"])
         margin = 0.5
         nl = (nf + 1) // 2
         span = w / 2 - margin - clear
+        front_cutter = win_cutter(win_w, win_h, 0.6)
+        front_glass = win_cutter(win_w - 0.1, win_h - 0.1, 0.1)
         for side, cnt in ((-1, nl), (1, nf - nl)):
             for k in range(cnt):
                 x = side * (clear + (k + 0.5) * span / cnt)
                 for y in (-d / 2, d / 2):
-                    walls = walls.cut(
-                        cq.Workplane("XY")
-                        .box(win_w, 0.6, win_h, centered=(True, True, False))
-                        .translate((x, y, sill))
-                    )
+                    walls = walls.cut(front_cutter.translate((x, y, sill)))
                     panes.append(
-                        cq.Workplane("XY")
-                        .box(win_w - 0.1, 0.1, win_h - 0.1, centered=(True, True, False))
-                        .translate((x, y + (0.1 if y < 0 else -0.1), sill + 0.05))
+                        front_glass.translate(
+                            (x, y + (0.1 if y < 0 else -0.1), sill + 0.05))
                     )
                     wins.append(("x", x, y, sill, win_w, win_h))
 
