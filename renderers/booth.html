@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>cad-forge photo booth</title></head>
+<body style="margin:0">
+<canvas id="stage"></canvas>
+<script type="importmap">
+{ "imports": { "three": "/viewer/vendor/three.module.js" } }
+</script>
+<script type="module">
+import { createStage } from '/viewer/stage.js';
+
+const params = new URLSearchParams(location.search);
+const modelUrl = params.get('model');
+const sceneUrl = params.get('scene');
+const width = parseInt(params.get('width') || '1600', 10);
+const height = parseInt(params.get('height') || '1000', 10);
+const frames = parseInt(params.get('frames') || '3', 10);
+
+const canvas = document.getElementById('stage');
+canvas.width = width; canvas.height = height;
+
+try {
+  const sceneDesc = await (await fetch(sceneUrl)).json();
+  const stage = createStage(canvas, sceneDesc);
+  await stage.loadModel(modelUrl);
+  for (let i = 0; i < frames; i++) stage.render();
+  window.__RENDER_DONE = { ok: true, width: canvas.width, height: canvas.height };
+} catch (err) {
+  window.__RENDER_DONE = { ok: false, error: String(err && err.stack || err) };
+}
+</script>
+</body>
+</html>
