@@ -36,6 +36,7 @@ class GableBuilder:
         )
 
         panes = []
+        wins = []
         win_w, win_h, sill = p["window_width"], p["window_height"], p["window_sill"]
         clear = door_w / 2 + win_w / 2 + 0.3
 
@@ -55,6 +56,7 @@ class GableBuilder:
                     .box(win_w - 0.1, 0.1, win_h - 0.1, centered=(True, True, False))
                     .translate((x, y + (0.1 if y < 0 else -0.1), sill + 0.05))
                 )
+                wins.append(("x", x, y, sill, win_w, win_h))
 
         ns = int(p.get("windows_sides", 0))
         for i in range(ns):
@@ -70,6 +72,7 @@ class GableBuilder:
                     .box(0.1, win_w - 0.1, win_h - 0.1, centered=(True, True, False))
                     .translate((x + (0.1 if x < 0 else -0.1), y, sill + 0.05))
                 )
+                wins.append(("y", x, y, sill, win_w, win_h))
 
         dividers = int(p.get("partitions", 0))
         xs = [w * (i + 1) / (dividers + 1) - w / 2 for i in range(dividers)]
@@ -88,6 +91,37 @@ class GableBuilder:
             interior = pw if interior is None else interior.union(pw)
 
         parts: dict[str, cq.Workplane] = {"walls": walls, "roof": self._roof(p)}
+
+        def gbox(dx, dy, dz, cx=0.0, cy=0.0, cz=0.0):
+            return (cq.Workplane("XY")
+                    .box(dx, dy, dz, centered=(True, True, False))
+                    .translate((cx, cy, cz)))
+
+        trim = None
+        for axis, cx, cy, zs, ww, wh in wins:
+            if axis == "x":
+                r = gbox(ww + 0.16, 0.12, wh + 0.16, cx, cy, zs - 0.08)
+                r = r.cut(gbox(ww - 0.04, 0.4, wh - 0.04, cx, cy, zs))
+                bar = gbox(0.06, 0.12, wh, cx, cy, zs)
+            else:
+                r = gbox(0.12, ww + 0.16, wh + 0.16, cx, cy, zs - 0.08)
+                r = r.cut(gbox(0.4, ww - 0.04, wh - 0.04, cx, cy, zs))
+                bar = gbox(0.12, 0.06, wh, cx, cy, zs)
+            trim = r.union(bar) if trim is None else trim.union(r).union(bar)
+        dr = gbox(door_w + 0.16, 0.12, door_h + 0.08, 0, -d / 2, 0)
+        trim = dr.cut(gbox(door_w - 0.04, 0.4, door_h - 0.02, 0, -d / 2, 0.02)) if trim is None \
+            else trim.union(dr.cut(gbox(door_w - 0.04, 0.4, door_h - 0.02, 0, -d / 2, 0.02)))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                cb = gbox(0.16, 0.16, h, sx * (w / 2 - 0.08), sy * (d / 2 - 0.08), 0)
+                trim = trim.union(cb)
+        eave_z = h - p["roof_overhang"] * 0.2
+        half = w / 2 + p["roof_overhang"]
+        for sx in (-1, 1):
+            fb = gbox(0.12, d + p["roof_overhang"], 0.2, sx * (half - 0.06), 0, eave_z - 0.1)
+            trim = trim.union(fb)
+        parts["trim"] = trim
+
         if panes:
             glass = panes[0]
             for pane in panes[1:]:
@@ -139,9 +173,11 @@ class GableBuilder:
 
 
 class ModernBuilder:
-    """Two-story modern house: stacked cantilevered volumes, shed roof
-    slabs with deep overhangs, columned patio, glass walls, stairs and
-    an interior partition — all exact CSG, exported as named parts.
+    """Two-story modern house: stacked cantilevered volumes with a cedar /
+    stucco cladding split, sloped shed-roof slabs with dark fascia,
+    mullioned floor-to-ceiling glazing, a steel-post covered patio,
+    planters, stairs and an interior partition — all exact CSG, exported
+    as named parts.
     """
 
     def parts(self, p: dict) -> tuple[dict[str, cq.Workplane], list]:
@@ -149,73 +185,136 @@ class ModernBuilder:
         uw, ud, uh = p["upper_width"], p["upper_depth"], p["upper_h"]
         pd, rt = p["patio_depth"], p["roof_t"]
         t = 0.3
+        stucco_frac = p.get("stucco_frac", 0.45)
+        main_rise = p.get("main_roof_rise", 0.34)
+        upper_rise = p.get("upper_roof_rise", 0.58)
+        fascia_h = p.get("fascia_h", 0.4)
 
         x_r = W / 2 + p["upper_cantilever_x"]
         y_f = -(D / 2 + p["upper_cantilever_y"])
         ux, uy = x_r - uw / 2, y_f + ud / 2
+        u_x0, u_x1 = ux - uw / 2, ux + uw / 2
+        u_y0, u_y1 = uy - ud / 2, uy + ud / 2
+        split = u_x0 + uw * stucco_frac
 
         def box(dx, dy, dz, cx=0.0, cy=0.0, cz=0.0):
             return (cq.Workplane("XY")
                     .box(dx, dy, dz, centered=(True, True, False))
                     .translate((cx, cy, cz)))
 
+        def shell(x0, x1, y0, y1, z0, h):
+            s = box(x1 - x0, t, h, (x0 + x1) / 2, y0 + t / 2, z0)
+            s = s.union(box(x1 - x0, t, h, (x0 + x1) / 2, y1 - t / 2, z0))
+            s = s.union(box(t, y1 - y0 - 2 * t, h, x0 + t / 2, (y0 + y1) / 2, z0))
+            return s.union(box(t, y1 - y0 - 2 * t, h, x1 - t / 2, (y0 + y1) / 2, z0))
+
+        def shed(x0, x1, y0, y1, z0, z1):
+            prof = (
+                cq.Workplane("YZ")
+                .moveTo(y0, z0)
+                .lineTo(y1, z1)
+                .lineTo(y1, z1 - rt)
+                .lineTo(y0, z0 - rt)
+                .close()
+                .extrude(x1 - x0)
+            )
+            return prof.translate((x0, 0, 0))
+
+        def ring_x(w, h, cx, cy, sill):
+            r = box(w + 0.14, 0.16, h + 0.14, cx, cy, sill - 0.07)
+            return r.cut(box(w - 0.02, 0.5, h + 0.02, cx, cy, sill))
+
+        def ring_y(w, h, cx, cy, sill):
+            r = box(0.16, w + 0.14, h + 0.14, cx, cy, sill - 0.07)
+            return r.cut(box(0.5, w - 0.02, h + 0.02, cx, cy, sill))
+
+        y_front, y_back = -D / 2 + t / 2, D / 2 - t / 2
+        x_left, x_right = -W / 2 + t / 2, W / 2 - t / 2
+
+        r_y0, r_y1 = -(D / 2 + pd + 0.8), D / 2 + 0.8
+        r_z0, r_z1 = H - 0.12, H - 0.12 + main_rise
+        walltop_g = r_z1 - rt - 0.02
+
         parts: dict[str, cq.Workplane] = {}
+        openings: list = []
 
-        ground = box(W, t, H, 0, -(D / 2 - t / 2))
-        ground = ground.union(box(W, t, H, 0, D / 2 - t / 2))
-        ground = ground.union(box(t, D - 2 * t, H, -(W / 2 - t / 2), 0))
-        ground = ground.union(box(t, D - 2 * t, H, W / 2 - t / 2, 0))
+        ground = shell(-W / 2, W / 2, -D / 2, D / 2, 0.0, walltop_g)
+        for cx, cw, ch, sill, n in ((-1.6, 3.6, 2.8, 0.1, 3), (3.2, 4.0, 2.8, 0.1, 4)):
+            ground = ground.cut(box(cw, t + 0.4, ch, cx, y_front, sill))
+            openings.append(("x", cx, y_front, sill, cw, ch, n))
+        ground = ground.cut(box(1.2, t + 0.4, 2.5, -4.6, y_front, 0.0))
+        ground = ground.cut(box(3.5, t + 0.4, 2.4, 0.0, y_back, 0.15))
+        openings.append(("x", 0.0, y_back, 0.15, 3.5, 2.4, 3))
+        ground = ground.cut(box(t + 0.4, 3.0, 2.4, x_left, -0.5, 0.15))
+        openings.append(("y", x_left, -0.5, 0.15, 3.0, 2.4, 2))
+        ground = ground.cut(box(t + 0.4, 2.5, 2.4, x_right, 0.0, 0.15))
+        openings.append(("y", x_right, 0.0, 0.15, 2.5, 2.4, 2))
+        parts["cladding"] = ground
 
-        front_cuts = [(-1.6, 3.6, 2.8), (3.2, 4.0, 2.8)]
-        for cx, cw, ch in front_cuts:
-            ground = ground.cut(box(cw, 0.6, ch, cx, -(D / 2 - t / 2), 0.1))
-        ground = ground.cut(box(1.2, 0.6, 2.5, -4.6, -(D / 2 - t / 2), 0.0))
-        ground = ground.cut(box(3.5, 0.6, 2.4, 0.0, D / 2 - t / 2, 0.15))
-        ground = ground.cut(box(0.6, 3.0, 2.4, -(W / 2 - t / 2), -0.5, 0.15))
-        ground = ground.cut(box(0.6, 2.5, 2.4, W / 2 - t / 2, 0.0, 0.15))
-        parts["walls"] = ground
+        zu = H - 0.2
+        walltop_u = zu + uh
+        u_r_z0 = walltop_u + (rt - upper_rise) + 0.02
+        u_r_z1 = u_r_z0 + upper_rise
+        stucco = shell(u_x0, split, u_y0, u_y1, zu, uh)
+        stucco = stucco.cut(box(1.5, t + 0.4, 1.3, (u_x0 + split) / 2, u_y0 + t / 2, zu + 0.8))
+        openings.append(("x", (u_x0 + split) / 2, u_y0 + t / 2, zu + 0.8, 1.5, 1.3, 0))
+        stucco = stucco.cut(box(1.0, t + 0.4, 1.0, (u_x0 + split) / 2, u_y1 - t / 2, zu + 0.9))
+        openings.append(("x", (u_x0 + split) / 2, u_y1 - t / 2, zu + 0.9, 1.0, 1.0, 0))
+        parts["walls"] = stucco
 
-        glass = box(3.5, 0.08, 2.7, -1.6, -(D / 2 - t / 2), 0.1)
-        glass = glass.union(box(3.9, 0.08, 2.7, 3.2, -(D / 2 - t / 2), 0.1))
-        glass = glass.union(box(3.4, 0.08, 2.3, 0.0, D / 2 - t / 2, 0.15))
-        glass = glass.union(box(0.08, 2.9, 2.3, -(W / 2 - t / 2), -0.5, 0.15))
-        glass = glass.union(box(0.08, 2.4, 2.3, W / 2 - t / 2, 0.0, 0.15))
+        wood = shell(split, u_x1, u_y0, u_y1, zu, uh)
+        ww = (u_x1 - split) - 1.4
+        wcx = (split + u_x1) / 2
+        wood = wood.cut(box(ww, t + 0.4, 1.5, wcx, u_y0 + t / 2, zu + 0.6))
+        openings.append(("x", wcx, u_y0 + t / 2, zu + 0.6, ww, 1.5, 3))
+        wood = wood.cut(box(t + 0.4, 2.0, 1.3, u_x1 - t / 2, uy, zu + 0.7))
+        openings.append(("y", u_x1 - t / 2, uy, zu + 0.7, 2.0, 1.3, 2))
+        wood = wood.cut(box(2.0, t + 0.4, 1.1, wcx, u_y1 - t / 2, zu + 0.8))
+        openings.append(("x", wcx, u_y1 - t / 2, zu + 0.8, 2.0, 1.1, 2))
+        parts["upper"] = wood
 
-        parts["door"] = box(1.1, 0.16, 2.4, -4.6, -(D / 2 - t / 2), 0.1)
+        parts["door"] = box(1.1, 0.16, 2.42, -4.6, y_front, 0.04)
 
-        upf = box(uw, ud, 0.15, ux, uy, H + rt)
-        upf = upf.cut(box(1.5, 3.3, 0.3, 5.0, 0.35, H + rt))
-        upl = box(t, ud - 2 * t, uh, ux - uw / 2 + t / 2, uy, H + rt + 0.15)
-        upl = upl.cut(box(0.6, 2.6, 1.5, ux - uw / 2 + t / 2, uy - 1.5, H + rt + 0.15 + 0.6))
-        upr = box(t, ud - 2 * t, uh, ux + uw / 2 - t / 2, uy, H + rt + 0.15)
-        upr = upr.cut(box(0.6, 1.6, 1.4, ux + uw / 2 - t / 2, uy + 0.6, H + rt + 0.15 + 0.6))
-        upf_front_y = uy - ud / 2 + t / 2
-        upf_back_y = uy + ud / 2 - t / 2
-        upfr = box(uw - 2 * t, t, uh, ux, upf_front_y, H + rt + 0.15)
-        upfr = upfr.cut(box(5.2, 0.6, 1.5, ux + 0.2, upf_front_y, H + rt + 0.15 + 0.6))
-        upbk = box(uw - 2 * t, t, uh, ux, upf_back_y, H + rt + 0.15)
-        upbk = upbk.cut(box(2.8, 0.6, 1.5, ux, upf_back_y, H + rt + 0.15 + 0.6))
-
-        parts["upper"] = upf.union(upl).union(upr).union(upfr).union(upbk)
-
-        glass = glass.union(box(5.1, 0.08, 1.4, ux + 0.2, upf_front_y, H + rt + 0.15 + 0.65))
-        glass = glass.union(box(2.7, 0.08, 1.4, ux, upf_back_y, H + rt + 0.15 + 0.65))
-        glass = glass.union(box(0.08, 2.5, 1.4, ux - uw / 2 + t / 2, uy - 1.5, H + rt + 0.15 + 0.65))
-        glass = glass.union(box(0.08, 1.5, 1.3, ux + uw / 2 - t / 2, uy + 0.6, H + rt + 0.15 + 0.65))
+        glass = None
+        for axis, cx, cy, sill, w, h, _n in openings:
+            if axis == "x":
+                pane = box(w - 0.06, 0.08, h - 0.06, cx, cy, sill + 0.03)
+            else:
+                pane = box(0.08, w - 0.06, h - 0.06, cx, cy, sill + 0.03)
+            glass = pane if glass is None else glass.union(pane)
         parts["glass"] = glass
 
-        roofs = box(W + 1.6, D + pd + 1.6, rt, 0, (-(D / 2 + pd + 0.8) + (D / 2 + 0.8)) / 2, H)
-        roofs = roofs.union(box(uw + 1.6, ud + 1.6, rt, ux, uy, H + rt + 0.15 + uh))
-        accent_w = (ux - uw / 2 - 0.3) - (-(W / 2 + 0.8))
-        accent_cx = (-(W / 2 + 0.8) + (ux - uw / 2 - 0.3)) / 2
-        roofs = roofs.union(box(accent_w, D + pd + 1.6, rt, accent_cx, 0, H + rt))
+        frames = None
+        for axis, cx, cy, sill, w, h, n in openings:
+            fr = ring_x(w, h, cx, cy, sill) if axis == "x" else ring_y(w, h, cx, cy, sill)
+            for i in range(1, n + 1):
+                if axis == "x":
+                    bar = box(0.06, 0.12, h + 0.02, cx - w / 2 + w * i / (n + 1), cy, sill)
+                else:
+                    bar = box(0.12, 0.06, h + 0.02, cx, cy - w / 2 + w * i / (n + 1), sill)
+                fr = fr.union(bar)
+            frames = fr if frames is None else frames.union(fr)
+        parts["frames"] = frames
+
+        r_y0, r_y1 = -(D / 2 + pd + 0.8), D / 2 + 0.8
+        r_z0, r_z1 = H - 0.12, H - 0.12 + main_rise
+        roofs = shed(-W / 2 - 0.8, W / 2 + 0.8, r_y0, r_y1, r_z0, r_z1)
+        roofs = roofs.union(box(W + 1.84, 0.14, fascia_h, 0, r_y0 + 0.07,
+                                r_z0 - rt - fascia_h + 0.05))
+        u_r_y0, u_r_y1 = u_y0 - 0.8, u_y1 + 0.8
+        roofs = roofs.union(shed(u_x0 - 0.8, u_x1 + 0.8, u_r_y0, u_r_y1, u_r_z0, u_r_z1))
+        roofs = roofs.union(box(uw + 1.84, 0.14, fascia_h + 0.05, ux, u_r_y0 + 0.07,
+                                u_r_z0 - rt - fascia_h + 0.05))
         parts["roofs"] = roofs
 
+        post_h = r_z0 - rt - 0.1
         cols = None
         for cx in (-W / 2 + 0.5, -1.5, 2.5, W / 2 - 0.5):
-            c = cq.Workplane("XY").circle(0.12).extrude(H - 0.05).translate((cx, -(D / 2 + pd - 0.7), 0))
+            c = (cq.Workplane("XY").circle(0.09).extrude(post_h)
+                 .translate((cx, -(D / 2 + pd - 0.7), 0)))
             cols = c if cols is None else cols.union(c)
-        parts["columns"] = cols
+        beam = box(W + 1.2, 0.14, 0.2, 0, -(D / 2 + pd - 0.7), post_h - 0.2)
+        parts["columns"] = cols.union(beam)
 
         interior = box(0.25, D - 0.9, H, -2.0, 0, 0)
         interior = interior.cut(box(0.5, 1.1, 2.4, -2.0, 0, 0))
@@ -225,16 +324,21 @@ class ModernBuilder:
 
         if p.get("stairs", True):
             steps = None
-            rise = (H + rt + 0.15 - 0.06) / 11
+            rise = (H - 0.02 - 0.06) / 11
             for i in range(1, 12):
                 s = box(1.2, 0.29, rise * i, 5.0, 1.8 - 0.29 * i + 0.145, 0.06)
                 steps = s if steps is None else steps.union(s)
             parts["stairs"] = steps
 
         patio = box(W + 4.0, D + pd + 2.6, 0.1, 0, -(pd / 2) + 0.3, 0.0)
-        parts["patio"] = patio
+        steps_p = box(2.4, 0.4, 0.08, 2.0, r_y0 - 0.3, 0.0).union(
+            box(2.4, 0.4, 0.08, 2.0, r_y0 - 0.72, 0.0))
+        parts["patio"] = patio.union(steps_p)
 
-        lights = [[-3.9, 0.0, H * 0.7], [1.9, 0.0, H * 0.7], [ux, uy, H + rt + 0.15 + uh * 0.6]]
+        planters = box(1.1, 0.5, 0.45, 5.6, -7.6, 0.1)
+        parts["planters"] = planters.union(box(1.1, 0.5, 0.45, 7.0, -7.6, 0.1))
+
+        lights = [[-3.9, 0.0, H * 0.7], [1.9, 0.0, H * 0.7], [ux, uy, zu + uh * 0.6]]
         return parts, lights
 
 

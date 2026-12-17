@@ -24,6 +24,7 @@ PALETTE = {
     "roof": {"color": "#8b3a2f"},
     "door": {"color": "#4a6b3a"},
     "chimney": {"color": "#6b5b4f"},
+    "trim": {"color": "#f4efe4"},
     "glass": {"color": "#aac6d8", "opacity": 0.45},
     "interior": {"color": "#efe9df"},
     "floor": {"color": "#9b7653"},
