@@ -48,7 +48,7 @@ Copy-Item (Join-Path $tmpViewer "*") $dest -Recurse -Force
 # ---------- Part 2: model-history backend ----------
 $tmpCore = Fetch-Zip "jarvis_core_kit.zip"
 Write-Host "==> Backing up files that will be replaced -> $backupDir"
-$coreFiles = @("Frontend\GUI.py", "Backend\Core\bootstrap.py", "Backend\Core\brain_adapter.py", "Backend\Core\voice_bridge.py", "Backend\Core\runtime.py", "Backend\Tools\workshop.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
+$coreFiles = @("Frontend\GUI.py", "Backend\Core\bootstrap.py", "Backend\Core\brain_adapter.py", "Backend\Core\voice_bridge.py", "Backend\Core\runtime.py", "Backend\Tools\workshop.py", "Backend\Tools\cad_engine.py", "Backend\Tools\blender_bridge.py", "Backend\Tools\blender_3d_builder.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
 foreach ($rel in $coreFiles) {
     $src = Join-Path $Root $rel
     if (Test-Path $src) {
