@@ -48,13 +48,23 @@ Copy-Item (Join-Path $tmpViewer "*") $dest -Recurse -Force
 # ---------- Part 2: model-history backend ----------
 $tmpCore = Fetch-Zip "jarvis_core_kit.zip"
 Write-Host "==> Backing up files that will be replaced -> $backupDir"
-$coreFiles = @("Frontend\GUI.py", "Backend\Core\bootstrap.py", "Backend\Core\brain_adapter.py", "Backend\Core\voice_bridge.py", "Backend\Core\runtime.py", "Backend\Tools\workshop.py", "Backend\Tools\cad_engine.py", "Backend\Tools\blender_bridge.py", "Backend\Tools\blender_3d_builder.py", "Backend\Tools\cad\shapes.py", "Backend\Tools\designs\default.py", "Backend\Tools\designs\cabin.py", "Backend\Tools\designs\barn.py", "Backend\Tools\designs\chapel.py", "Backend\Tools\designs\modern.py", "Backend\Tools\designs\jet.py", "Backend\Tools\designs\bus.py", "Backend\Tools\scene\scene_builder.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
+$coreFiles = @("Frontend\GUI.py", "Backend\Core\bootstrap.py", "Backend\Core\brain_adapter.py", "Backend\Core\voice_bridge.py", "Backend\Core\runtime.py", "Backend\Tools\workshop.py", "Backend\Tools\cad\shapes.py", "Backend\Tools\designs\default.py", "Backend\Tools\designs\cabin.py", "Backend\Tools\designs\barn.py", "Backend\Tools\designs\chapel.py", "Backend\Tools\designs\modern.py", "Backend\Tools\designs\jet.py", "Backend\Tools\designs\bus.py", "Backend\Tools\scene\scene_builder.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
 foreach ($rel in $coreFiles) {
     $src = Join-Path $Root $rel
     if (Test-Path $src) {
         $bak = Join-Path $backupDir $rel
         New-Item -ItemType Directory -Force -Path (Split-Path $bak) | Out-Null
         Copy-Item $src $bak -Force
+    }
+}
+Write-Host "==> Removing old classic-engine files (backed up first)..."
+foreach ($rel in @("Backend\Tools\cad_engine.py", "Backend\Tools\blender_bridge.py", "Backend\Tools\blender_3d_builder.py")) {
+    $p = Join-Path $Root $rel
+    if (Test-Path $p) {
+        $bak = Join-Path $backupDir $rel
+        New-Item -ItemType Directory -Force -Path (Split-Path $bak) | Out-Null
+        Copy-Item $p $bak -Force
+        Remove-Item $p -Force
     }
 }
 Write-Host "==> Installing model-history backend..."
@@ -74,9 +84,6 @@ $checks = @(
     "Backend\Core\runtime.py",
     "Backend\Core\bootstrap.py",
     "Backend\Tools\workshop.py",
-    "Backend\Tools\cad_engine.py",
-    "Backend\Tools\blender_bridge.py",
-    "Backend\Tools\blender_3d_builder.py",
     "Backend\Tools\cad\shapes.py",
     "Backend\Tools\designs\bus.py",
     "Backend\Tools\scene\scene_builder.py"
@@ -87,7 +94,7 @@ Write-Host ""
 if ($missing.Count -eq 0) {
     Write-Host "DONE. Viewer + model history installed at:" -ForegroundColor Green
     Write-Host "  $Root"
-    Write-Host "Backups of replaced files: $backupDir"
+    Write-Host "Backups of replaced files (incl. removed classic engine): $backupDir"
     Write-Host "Launch Jarvis and try: 'create a 3d model bus' (or school bus / city bus)."
 } else {
     Write-Warning "Installed, but these files are missing:"
