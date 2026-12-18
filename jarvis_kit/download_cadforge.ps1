@@ -48,7 +48,7 @@ Copy-Item (Join-Path $tmpViewer "*") $dest -Recurse -Force
 # ---------- Part 2: model-history backend ----------
 $tmpCore = Fetch-Zip "jarvis_core_kit.zip"
 Write-Host "==> Backing up files that will be replaced -> $backupDir"
-$coreFiles = @("GUI.py", "Backend\Core\bootstrap.py", "Backend\Tools\workshop.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
+$coreFiles = @("GUI.py", "Frontend\GUI.py", "Backend\Core\bootstrap.py", "Backend\Tools\workshop.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
 foreach ($rel in $coreFiles) {
     $src = Join-Path $Root $rel
     if (Test-Path $src) {
@@ -60,6 +60,10 @@ foreach ($rel in $coreFiles) {
 Write-Host "==> Installing model-history backend..."
 Copy-Item (Join-Path $tmpCore "*") $Root -Recurse -Force
 
+# main.py loads Frontend.GUI first, so the new GUI.py must land there too.
+Write-Host "==> Installing new GUI.py into Frontend (the copy main.py actually loads)..."
+Copy-Item (Join-Path $tmpCore "GUI.py") (Join-Path $Root "Frontend\GUI.py") -Force
+
 # ---------- Verify ----------
 $checks = @(
     "Frontend\Assets\viewer3d\index.html",
@@ -68,6 +72,7 @@ $checks = @(
     "Frontend\Assets\viewer3d\vendor\es-module-shims.js",
     "Frontend\Assets\viewer3d\vendor\addons\loaders\STLLoader.js",
     "GUI.py",
+    "Frontend\GUI.py",
     "Backend\Core\model_registry.py",
     "Backend\Core\bootstrap.py",
     "Backend\Tools\workshop.py"
