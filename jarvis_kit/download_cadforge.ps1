@@ -1,11 +1,14 @@
-# Downloads the whole cad-forge project from the branch into the Jarvis
-# project, at  Backend\cadforge\  (the layout INTEGRATE.md assumes).
-# Run from anywhere:  powershell -ExecutionPolicy Bypass -File download_cadforge.ps1
+# Downloads the whole cad-forge project from the branch, rooted at -Root
+# (default: Backend\cadforge). Run from the folder that should CONTAIN -Root:
+#   powershell -ExecutionPolicy Bypass -File download_cadforge.ps1
+#   powershell -ExecutionPolicy Bypass -File download_cadforge.ps1 -Root "."        (fill the current folder)
+#   powershell -ExecutionPolicy Bypass -File download_cadforge.ps1 -Root "Backend\tools"
 # Re-run any time to refresh files; it never deletes anything.
+
+param([string]$Root = "Backend\cadforge")
 
 $Branch = "vibe/realism-l1-l2-l3-fced22"
 $Base   = "https://raw.githubusercontent.com/kajjsj/cad-forge/$Branch"
-$Root   = "Backend\cadforge"
 
 $files = @(
   "app.py","config.py","bridge.py","history.py","README.md","requirements.txt",".gitignore",
