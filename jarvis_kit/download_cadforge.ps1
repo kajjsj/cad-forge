@@ -48,7 +48,7 @@ Copy-Item (Join-Path $tmpViewer "*") $dest -Recurse -Force
 # ---------- Part 2: model-history backend ----------
 $tmpCore = Fetch-Zip "jarvis_core_kit.zip"
 Write-Host "==> Backing up files that will be replaced -> $backupDir"
-$coreFiles = @("Frontend\GUI.py", "Backend\Core\bootstrap.py", "Backend\Core\brain_adapter.py", "Backend\Core\voice_bridge.py", "Backend\Core\runtime.py", "Backend\Tools\workshop.py", "Backend\Tools\cad_engine.py", "Backend\Tools\blender_bridge.py", "Backend\Tools\blender_3d_builder.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
+$coreFiles = @("Frontend\GUI.py", "Backend\Core\bootstrap.py", "Backend\Core\brain_adapter.py", "Backend\Core\voice_bridge.py", "Backend\Core\runtime.py", "Backend\Tools\workshop.py", "Backend\Tools\cad_engine.py", "Backend\Tools\blender_bridge.py", "Backend\Tools\blender_3d_builder.py", "Backend\Tools\cad\shapes.py", "Backend\Tools\designs\default.py", "Backend\Tools\designs\cabin.py", "Backend\Tools\designs\barn.py", "Backend\Tools\designs\chapel.py", "Backend\Tools\designs\modern.py", "Backend\Tools\designs\jet.py", "Backend\Tools\designs\bus.py", "Backend\Tools\scene\scene_builder.py", "Frontend\HTML\index.html", "Frontend\HTML\script.js", "Frontend\HTML\style.css")
 foreach ($rel in $coreFiles) {
     $src = Join-Path $Root $rel
     if (Test-Path $src) {
@@ -76,7 +76,10 @@ $checks = @(
     "Backend\Tools\workshop.py",
     "Backend\Tools\cad_engine.py",
     "Backend\Tools\blender_bridge.py",
-    "Backend\Tools\blender_3d_builder.py"
+    "Backend\Tools\blender_3d_builder.py",
+    "Backend\Tools\cad\shapes.py",
+    "Backend\Tools\designs\bus.py",
+    "Backend\Tools\scene\scene_builder.py"
 )
 $missing = @($checks | Where-Object { -not (Test-Path (Join-Path $Root $_)) })
 
@@ -85,7 +88,7 @@ if ($missing.Count -eq 0) {
     Write-Host "DONE. Viewer + model history installed at:" -ForegroundColor Green
     Write-Host "  $Root"
     Write-Host "Backups of replaced files: $backupDir"
-    Write-Host "Launch Jarvis, open 3D Models, and check the new 'History' tab."
+    Write-Host "Launch Jarvis and try: 'create a 3d model bus' (or school bus / city bus)."
 } else {
     Write-Warning "Installed, but these files are missing:"
     $missing | ForEach-Object { Write-Host "  $_" }
