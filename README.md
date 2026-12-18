@@ -104,6 +104,28 @@ Per-design tuning knobs (in any `designs/*.py` PALETTE): `roughness`,
 `tex_scale`, `opacity`; environment: `env_intensity`, `exposure`, `ssao`,
 `trees`, `sky_top`, `sky_bottom`, `grass`.
 
+## Viewing modes (viewer toolbar)
+
+Wireframe, Edges, Ortho, Blueprint, Labels, Pause, Explode (slider) and
+Snapshot work in the interactive viewer; they drive the model generically
+from its named parts. The page also exposes a small API —
+`window.__cadview.set(name, on) / explode(t) / snapshot() / parts() /
+select(name)` — so an embedding app (e.g. a Qt screen) can drive the same
+toggles. Blueprint mode is non-destructive: it swaps materials for a flat
+blue style plus edges and a grid, and restores on toggle-off.
+
+## Embedding (Jarvis kit)
+
+`jarvis_kit/` holds a drop-in Qt viewport widget (`cadforge_viewport.py`) that
+wraps the viewer with the same toolbar plus a send-message box, a script to
+delete the old engine files (`delete_old_engine.ps1`), a full download script
+(`download_cadforge.ps1`) and `INTEGRATE.md` with the GUI wiring steps.
+Every build also writes `*.parts.json` (per-part size/volume manifest) and
+appends to `output/registry/builds.json` (`python app.py history`) — the
+model-history twin of chat history. `bridge.py` is the brain-facing API:
+list designs, build + inspect + record, and `new_design()` which validates
+and smoke-builds an LLM-authored design disc before keeping it.
+
 ## Status
 
 Work in progress — see the open pull requests.

@@ -52,10 +52,14 @@ def build_model(preset: str, overrides: dict | None = None, out: str | None = No
         p.update(overrides)
     parts, interior_lights = design.build(p)
     glb = export_gltf(parts, out)
+    from cad.manifest import build_manifest, write_manifest
+
+    manifest_path = write_manifest(build_manifest(parts, preset, p), glb)
     return BuilderResult(
         glb_path=str(glb),
         preset=preset,
         params=p,
         parts=list(parts),
         interior_lights=interior_lights,
+        manifest_path=str(manifest_path),
     )

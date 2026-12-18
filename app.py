@@ -17,8 +17,25 @@ from scene.scene_builder import default_scene, write_scene_file
 
 def cmd_build(args) -> None:
     result = build_model(args.preset, args.params, args.out)
+    import history as reg
+
+    entry = None
+    if args.out is None:
+        entry = reg.record(args.preset, result.params, result.glb_path,
+                           result.manifest_path, note=args.note,
+                           parent=args.parent)
     print(json.dumps({"glb": result.glb_path, "preset": result.preset,
-                      "parts": result.parts}, indent=2))
+                      "parts": result.parts, "entry": entry}, indent=2))
+
+
+def cmd_history(args) -> int:
+    import history as reg
+
+    entries = reg.load()
+    if args.preset:
+        entries = [e for e in entries if e.get("preset") == args.preset]
+    print(json.dumps(entries[-args.limit:], indent=2))
+    return 0
 
 
 def cmd_render(args) -> None:
@@ -202,7 +219,17 @@ def main(argv=None) -> int:
     p_build = sub.add_parser("build", help="build the model -> glTF (.glb)")
     preset_args(p_build)
     p_build.add_argument("--out", default=None, help="output .glb path")
+    p_build.add_argument("--note", default=None,
+                         help="history note, e.g. 'added a porch'")
+    p_build.add_argument("--parent", default=None,
+                         help="id of the history entry this build edits")
     p_build.set_defaults(func=cmd_build, params=[])
+
+    p_hist = sub.add_parser("history",
+                            help="list past builds (the model history panel)")
+    p_hist.add_argument("--preset", default=None, help="filter by design name")
+    p_hist.add_argument("--limit", type=int, default=50)
+    p_hist.set_defaults(func=cmd_history)
 
     p_render = sub.add_parser("render", help="headless render (photo booth)")
     preset_args(p_render)

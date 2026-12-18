@@ -16,6 +16,7 @@ class BuilderResult:
     params: dict
     parts: list
     interior_lights: list = field(default_factory=list)
+    manifest_path: str = ""
 
 
 def round_vertical_edges(solid: cq.Workplane, radius: float,

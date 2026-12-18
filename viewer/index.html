@@ -27,6 +27,12 @@
     padding: 6px 12px; border-radius: 8px;
   }
   #tools button.active { background: #2d6cdf; border-color: #2d6cdf; }
+  #explodeWrap {
+    color: #fff; font: 13px system-ui, sans-serif; cursor: default;
+    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25);
+    padding: 4px 12px; border-radius: 8px;
+  }
+  #explodeRange { vertical-align: middle; width: 90px; }
   #info {
     position: fixed; top: 52px; right: 12px; z-index: 10; max-width: 260px;
     font: 13px/1.5 system-ui, sans-serif; color: #fff;
@@ -62,6 +68,14 @@
   <button id="btnWalk">Walk</button>
   <button id="btnParams">Edit</button>
   <a id="btnAr" href="/viewer/ar.html"><button type="button">AR</button></a>
+  <button id="btnWire">Wireframe</button>
+  <button id="btnEdges">Edges</button>
+  <button id="btnOrtho">Ortho</button>
+  <button id="btnBlue">Blueprint</button>
+  <button id="btnLabels">Labels</button>
+  <button id="btnPause">Pause</button>
+  <span id="explodeWrap">Explode <input id="explodeRange" type="range" min="0" max="100" value="0"></span>
+  <button id="btnSnap">Snapshot</button>
 </div>
 <div id="info"></div>
 <div id="panel"><div id="panelBody"></div><div class="status" id="buildStatus"></div></div>
@@ -434,7 +448,12 @@ function addEnvironment(scene, env, bbox, ground) {
 const params = new URLSearchParams(location.search);
 const sceneUrl = params.get('scene') || '/output/scene.json';
 let cfg = null;
-try { cfg = await (await fetch(sceneUrl)).json(); } catch (e) { cfg = null; }
+try {
+  const xhr = new XMLHttpRequest();
+  xhr.open('GET', sceneUrl, false);
+  xhr.send(null);
+  if (xhr.status === 200) cfg = JSON.parse(xhr.responseText);
+} catch (e) { cfg = null; }
 const modelUrl = (cfg && cfg.model_url) || params.get('model') || '/output/models/house.glb';
 const lights = (cfg && cfg.lights) || {};
 const envCfg = (cfg && cfg.environment) || {};
@@ -506,16 +525,18 @@ ground.position.y = -0.01;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const controls = new OrbitControls(camera, renderer.domElement);
+let controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 
 let composer = null;
 let ssaoPass = null;
+let renderPass = null;
 const ssaoEnabled = envCfg.ssao !== false;
 
 function setupComposer() {
   composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
   if (ssaoEnabled) {
     ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
     composer.addPass(ssaoPass);
@@ -604,6 +625,7 @@ function onModelLoaded(gltfScene) {
     cutPlane.constant = maxX - t * (maxX - minX);
   };
   cutPlane.constant = maxX;
+  applyViewModes();
   controls.target.copy(modelCenter);
   controls.update();
 }
@@ -779,6 +801,253 @@ function updateWalk(dt) {
   }
 }
 
+const view = { wireframe: false, edges: false, ortho: false,
+               blueprint: false, labels: false, paused: false, explode: 0 };
+let partNodes = [];
+let edgesGroup = null;
+let labelsGroup = null;
+let blueprintGrid = null;
+let savedBackground = null;
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x11151c });
+const blueprintMat = new THREE.MeshBasicMaterial({
+  color: 0xaac4ee, transparent: true, opacity: 0.22,
+  side: THREE.DoubleSide, depthWrite: false,
+});
+
+function collectParts() {
+  partNodes = model ? model.children.filter((o) => o.name) : [];
+}
+
+function applyWireframe() {
+  if (!model) return;
+  model.traverse((o) => { if (o.isMesh && o.material) o.material.wireframe = view.wireframe; });
+}
+
+function rebuildEdges() {
+  if (edgesGroup) {
+    edgesGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    scene.remove(edgesGroup);
+    edgesGroup = null;
+  }
+  if (!view.edges || !model) return;
+  edgesGroup = new THREE.Group();
+  model.updateWorldMatrix(true, true);
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const seg = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), edgeMat);
+    o.getWorldPosition(seg.position);
+    o.getWorldQuaternion(seg.quaternion);
+    o.getWorldScale(seg.scale);
+    edgesGroup.add(seg);
+  });
+  scene.add(edgesGroup);
+}
+
+function makeOrthoCamera() {
+  const aspect = innerWidth / innerHeight;
+  const h = Math.max(0.5, modelRadius * 1.3);
+  const cam = new THREE.OrthographicCamera(-h * aspect, h * aspect, h, -h, 0.1, 2000);
+  cam.position.copy(camera.position);
+  cam.lookAt(controls.target);
+  return cam;
+}
+
+function setOrtho(on) {
+  view.ortho = on;
+  const active = on ? makeOrthoCamera() : camera;
+  if (on) {
+    window.__orthoCam = active;
+  }
+  const target = controls.target.clone();
+  const pos = active.position.clone();
+  controls.dispose();
+  controls = new OrbitControls(active, renderer.domElement);
+  controls.enableDamping = true;
+  controls.target.copy(target);
+  active.position.copy(pos);
+  active.lookAt(target);
+  if (renderPass) renderPass.camera = active;
+  if (ssaoPass) ssaoPass.camera = active;
+  btnOrtho.classList.toggle('active', on);
+  controls.update();
+}
+
+function setBlueprint(on) {
+  view.blueprint = on;
+  if (!model) { btnBlue.classList.toggle('active', on); return; }
+  if (on && savedBackground === null) savedBackground = scene.background;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    if (on) {
+      if (!o.userData.mat) o.userData.mat = o.material;
+      o.material = blueprintMat;
+    } else if (o.userData.mat) {
+      o.material = o.userData.mat;
+      o.userData.mat = null;
+    }
+  });
+  scene.background = on ? new THREE.Color(0x0d1b3a) : savedBackground;
+  ground.visible = !on;
+  if (on) {
+    blueprintGrid = new THREE.GridHelper(Math.ceil(modelRadius * 6) || 20, 24, 0x4a6ab0, 0x24365e);
+    blueprintGrid.position.y = 0.001;
+    scene.add(blueprintGrid);
+  } else if (blueprintGrid) {
+    scene.remove(blueprintGrid);
+    blueprintGrid.geometry.dispose();
+    blueprintGrid = null;
+  }
+  const edgesBefore = view.edges;
+  view.edges = on;
+  rebuildEdges();
+  view.edges = edgesBefore;
+  btnBlue.classList.toggle('active', on);
+}
+
+function makeLabelSprite(text) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  ctx.font = '44px system-ui, sans-serif';
+  const w = Math.ceil(ctx.measureText(text).width) + 48;
+  c.width = w; c.height = 76;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(10,14,22,0.72)';
+  g.beginPath();
+  g.roundRect(0, 0, w, 76, 18);
+  g.fill();
+  g.font = '44px system-ui, sans-serif';
+  g.fillStyle = '#eaf2ff';
+  g.textBaseline = 'middle';
+  g.fillText(text, 24, 40);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const scale = Math.max(0.6, modelRadius * 0.22);
+  sprite.scale.set(scale * (w / 76), scale, 1);
+  return sprite;
+}
+
+function rebuildLabels() {
+  if (labelsGroup) {
+    labelsGroup.traverse((o) => { if (o.material) { o.material.map.dispose(); o.material.dispose(); } });
+    scene.remove(labelsGroup);
+    labelsGroup = null;
+  }
+  if (!view.labels || !model) return;
+  labelsGroup = new THREE.Group();
+  for (const node of partNodes) {
+    const box = new THREE.Box3().setFromObject(node);
+    const center = box.getCenter(new THREE.Vector3());
+    const sprite = makeLabelSprite(node.name);
+    sprite.position.set(center.x, box.max.y + modelRadius * 0.07, center.z);
+    sprite.userData.part = node.name;
+    labelsGroup.add(sprite);
+  }
+  scene.add(labelsGroup);
+}
+
+function applyExplode(t) {
+  view.explode = t;
+  if (!model) return;
+  const center = modelCenter.clone();
+  for (const node of partNodes) {
+    if (!node.userData.home) node.userData.home = node.position.clone();
+    const dir = new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3()).sub(center);
+    dir.y *= 0.3;
+    if (dir.lengthSq() < 1e-8) dir.set(1, 0, 0);
+    dir.normalize();
+    node.position.copy(node.userData.home).addScaledVector(dir, t * modelRadius * 0.7);
+  }
+  if (view.labels) rebuildLabels();
+}
+
+function applyViewModes() {
+  collectParts();
+  applyWireframe();
+  rebuildEdges();
+  rebuildLabels();
+  if (view.blueprint) {
+    const bg = scene.background;
+    setBlueprint(false);
+    scene.background = bg;
+    setBlueprint(true);
+  }
+  applyExplode(0);
+  document.getElementById('explodeRange').value = 0;
+  if (view.ortho && window.__orthoCam) {
+    window.__orthoCam.position.copy(camera.position);
+    window.__orthoCam.lookAt(controls.target);
+  }
+}
+
+function snapshotImage() {
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'cadforge_snapshot.png';
+  a.click();
+}
+
+const btnWire = document.getElementById('btnWire');
+btnWire.addEventListener('click', () => {
+  view.wireframe = !view.wireframe;
+  btnWire.classList.toggle('active', view.wireframe);
+  applyWireframe();
+});
+
+const btnEdges = document.getElementById('btnEdges');
+btnEdges.addEventListener('click', () => {
+  view.edges = !view.edges;
+  btnEdges.classList.toggle('active', view.edges);
+  rebuildEdges();
+});
+
+const btnOrtho = document.getElementById('btnOrtho');
+btnOrtho.addEventListener('click', () => setOrtho(!view.ortho));
+
+const btnBlue = document.getElementById('btnBlue');
+btnBlue.addEventListener('click', () => setBlueprint(!view.blueprint));
+
+const btnLabels = document.getElementById('btnLabels');
+btnLabels.addEventListener('click', () => {
+  view.labels = !view.labels;
+  btnLabels.classList.toggle('active', view.labels);
+  rebuildLabels();
+});
+
+const btnPause = document.getElementById('btnPause');
+btnPause.addEventListener('click', () => {
+  view.paused = !view.paused;
+  btnPause.classList.toggle('active', view.paused);
+});
+
+const explodeRange = document.getElementById('explodeRange');
+explodeRange.addEventListener('input', () => applyExplode(explodeRange.value / 100));
+
+const btnSnap = document.getElementById('btnSnap');
+btnSnap.addEventListener('click', snapshotImage);
+
+window.__cadview = {
+  ready: true,
+  set(name, on) {
+    if (name === 'wireframe') { view.wireframe = !!on; btnWire.classList.toggle('active', view.wireframe); applyWireframe(); }
+    else if (name === 'edges') { view.edges = !!on; btnEdges.classList.toggle('active', view.edges); rebuildEdges(); }
+    else if (name === 'ortho') setOrtho(!!on);
+    else if (name === 'blueprint') setBlueprint(!!on);
+    else if (name === 'labels') { view.labels = !!on; btnLabels.classList.toggle('active', view.labels); rebuildLabels(); }
+    else if (name === 'pause') { view.paused = !!on; btnPause.classList.toggle('active', view.paused); }
+  },
+  explode(t) { applyExplode(Math.max(0, Math.min(1, Number(t) || 0))); },
+  snapshot: snapshotImage,
+  parts() { return partNodes.map((n) => n.name); },
+  select(name) {
+    const node = partNodes.find((n) => n.name === name);
+    if (node) selectPart(node);
+  },
+};
+
 const panel = document.getElementById('panel');
 const panelBody = document.getElementById('panelBody');
 const buildStatus = document.getElementById('buildStatus');
@@ -872,9 +1141,11 @@ addEventListener('resize', () => {
 let lastTime = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
-  updateWalk(Math.min(0.05, (now - lastTime) / 1000));
+  if (!view.paused) {
+    updateWalk(Math.min(0.05, (now - lastTime) / 1000));
+    if (controls.enabled) controls.update();
+  }
   lastTime = now;
-  if (controls.enabled) controls.update();
   if (composer) composer.render();
   else renderer.render(scene, camera);
 });
