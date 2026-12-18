@@ -1,0 +1,63 @@
+name: Inspector
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Inspect every design
+        run: |
+          mkdir -p reports
+          status=0
+          presets=$(python -c "from designs import names; print(' '.join(names()))")
+          for p in $presets; do
+            echo "### preset: $p" >> reports/summary.md
+            python app.py inspect --preset "$p" 2>&1 \
+              | tee "reports/inspect-$p.txt" >> /dev/null || status=1
+            grep -E "^\[" "reports/inspect-$p.txt" >> reports/summary.md || true
+            echo "" >> reports/summary.md
+            cp output/inspect.json "reports/inspect-$p.json"
+          done
+          exit $status
+
+      - name: Build PR comment
+        if: always()
+        run: |
+          {
+            echo "## 🔍 Inspector report"
+            echo ""
+            echo "Unit tests: ${{ job.status }}"
+            echo ""
+            cat reports/summary.md
+          } > reports/comment.md
+
+      - name: Post report to the PR
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" \
+            --repo "${{ github.repository }}" \
+            --body-file reports/comment.md
