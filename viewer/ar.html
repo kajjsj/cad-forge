@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cad-forge AR</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #111; }
+  #hud {
+    position: fixed; top: 12px; left: 12px; z-index: 10; max-width: 70vw;
+    font: 13px/1.5 system-ui, sans-serif; color: #fff;
+    background: rgba(0,0,0,0.55); padding: 8px 12px; border-radius: 8px;
+  }
+  #tools {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
+    display: flex; gap: 6px;
+  }
+  #tools button, #enterAr {
+    font: 14px system-ui, sans-serif; color: #fff; cursor: pointer;
+    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25);
+    padding: 8px 14px; border-radius: 8px;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/viewer/vendor/three.module.min.js",
+    "three/addons/": "/viewer/vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud">AR places the model at real-world scale on a surface.
+Requires a WebXR phone browser over HTTPS (e.g. Chrome on Android).
+Without AR you get an orbit preview.</div>
+<div id="tools">
+  <button id="scaleDown">−</button>
+  <button id="scaleUp">+</button>
+  <button id="rotate">Rotate 45°</button>
+  <button id="reset">Reset</button>
+</div>
+<button id="enterAr">Start AR</button>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const params = new URLSearchParams(location.search);
+const modelUrl = params.get('model') || '/output/models/house.glb';
+const hud = document.getElementById('hud');
+const enterAr = document.getElementById('enterAr');
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 200);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(devicePixelRatio);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const light = new THREE.HemisphereLight(0xffffff, 0x777788, 1.2);
+scene.add(light);
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(2, 5, 2);
+scene.add(sun);
+
+const placed = new THREE.Group();
+scene.add(placed);
+
+let gltfScene = null;
+new GLTFLoader().load(modelUrl, (gltf) => {
+  gltfScene = gltf.scene;
+  const box = new THREE.Box3().setFromObject(gltfScene);
+  const center = box.getCenter(new THREE.Vector3());
+  gltfScene.position.sub(center);
+  placed.add(gltfScene);
+  const radius = box.getSize(new THREE.Vector3()).length() / 2;
+  camera.position.set(0, radius * 1.5, radius * 2.5);
+  camera.lookAt(0, 0, 0);
+}, undefined, (err) => {
+  hud.textContent = 'Failed to load model: ' + modelUrl;
+  console.error(err);
+});
+
+let scale = 1.0;
+function applyTransform() {
+  placed.scale.setScalar(scale);
+  placed.rotation.y = rotation;
+}
+let rotation = 0;
+
+document.getElementById('scaleUp').onclick = () => { scale = Math.min(20, scale * 1.25); applyTransform(); };
+document.getElementById('scaleDown').onclick = () => { scale = Math.max(0.02, scale / 1.25); applyTransform(); };
+document.getElementById('rotate').onclick = () => { rotation += Math.PI / 4; applyTransform(); };
+document.getElementById('reset').onclick = () => {
+  scale = 1.0; rotation = 0; applyTransform();
+  placed.visible = false;
+  reticle.visible = false;
+  if (!renderer.xr.isPresenting) resetPreview();
+};
+
+function resetPreview() {
+  if (!gltfScene) return;
+  const box = new THREE.Box3().setFromObject(gltfScene);
+  const radius = box.getSize(new THREE.Vector3()).length() / 2;
+  camera.position.set(0, radius * 1.5, radius * 2.5);
+  camera.lookAt(0, 0, 0);
+}
+applyTransform();
+
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.08, 0.1, 32).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x4dd964 })
+);
+reticle.matrixAutoUpdate = false;
+reticle.visible = false;
+scene.add(reticle);
+
+let hitTestSource = null;
+let hitTestSourceRequested = false;
+
+function place() {
+  placed.visible = !placed.visible;
+  hud.textContent = placed.visible
+    ? 'Model placed. Use − / + / Rotate, Reset to re-place.'
+    : 'Point the phone at a surface, then tap.';
+}
+
+renderer.xr.addEventListener('sessionstart', () => {
+  hud.textContent = 'Point the phone at a surface, then tap.';
+  enterAr.style.display = 'none';
+});
+renderer.xr.addEventListener('sessionend', () => {
+  enterAr.style.display = '';
+  hud.textContent = 'AR session ended.';
+  reticle.visible = false;
+  placed.visible = false;
+});
+
+renderer.domElement.addEventListener('click', () => {
+  if (renderer.xr.isPresenting && reticle.visible) {
+    placed.position.setFromMatrixPosition(reticle.matrix);
+    placed.visible = true;
+    hud.textContent = 'Placed. Use − / + / Rotate, Reset to re-place.';
+  }
+});
+
+renderer.setAnimationLoop((timestamp, frame) => {
+  if (frame) {
+    const referenceSpace = renderer.xr.getReferenceSpace();
+    const session = renderer.xr.getSession();
+    if (!hitTestSourceRequested) {
+      session.requestReferenceSpace('viewer').then((viewerSpace) => {
+        return session.requestHitTestSource({ space: viewerSpace });
+      }).then((source) => {
+        hitTestSource = source;
+      }).catch(() => {});
+      hitTestSourceRequested = true;
+    }
+    if (hitTestSource) {
+      const hits = frame.getHitTestResults(hitTestSource);
+      if (hits.length) {
+        const pose = hits[0].getPose(referenceSpace);
+        reticle.visible = true;
+        reticle.matrix.fromArray(pose.transform.matrix);
+      } else {
+        reticle.visible = false;
+      }
+    }
+  }
+  renderer.render(scene, camera);
+});
+
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-ar').then((ok) => {
+    enterAr.disabled = !ok;
+    if (!ok) enterAr.textContent = 'AR not available (orbit preview)';
+  }).catch(() => { enterAr.textContent = 'AR not available (orbit preview)'; });
+} else {
+  enterAr.textContent = 'AR not available (orbit preview)';
+  enterAr.disabled = true;
+}
+
+enterAr.addEventListener('click', async () => {
+  try {
+    const session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test'],
+    });
+    await renderer.xr.setSession(session);
+  } catch (err) {
+    hud.textContent = 'Could not start AR: ' + err.message
+      + ' — serve over HTTPS and use a WebXR phone browser.';
+  }
+});
+</script>
+</body>
+</html>

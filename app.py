@@ -173,12 +173,14 @@ def cmd_animate(args) -> int:
 
 
 def cmd_view(args) -> None:
+    from viewer.server import ViewingHandler
+
     built = build_model(args.preset, args.params)
     scene_path, scene_url = write_scene_file(built.glb_path, args.preset, built.interior_lights)
-    handler = partial(SimpleHTTPRequestHandler, directory=str(config.PROJECT_ROOT))
+    handler = partial(ViewingHandler, directory=str(config.PROJECT_ROOT))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     port = server.server_address[1]
-    url = f"http://localhost:{port}/viewer/index.html?scene={scene_url}"
+    url = f"http://localhost:{port}/viewer/index.html?scene={scene_url}&preset={args.preset}"
     print(f"Display case running: {url}")
     print("Press Ctrl+C to stop.")
     try:

@@ -16,6 +16,34 @@
     font: 13px system-ui, sans-serif; color: #fff;
     background: rgba(0,0,0,0.55); padding: 8px 14px; border-radius: 8px;
   }
+  #tools {
+    position: fixed; top: 12px; right: 12px; z-index: 10;
+    font: 13px system-ui, sans-serif;
+    display: flex; gap: 6px;
+  }
+  #tools button {
+    font: 13px system-ui, sans-serif; color: #fff; cursor: pointer;
+    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25);
+    padding: 6px 12px; border-radius: 8px;
+  }
+  #tools button.active { background: #2d6cdf; border-color: #2d6cdf; }
+  #info {
+    position: fixed; top: 52px; right: 12px; z-index: 10; max-width: 260px;
+    font: 13px/1.5 system-ui, sans-serif; color: #fff;
+    background: rgba(0,0,0,0.55); padding: 8px 12px; border-radius: 8px;
+    display: none; white-space: pre-line;
+  }
+  #panel {
+    position: fixed; bottom: 14px; right: 12px; z-index: 10; width: 240px;
+    max-height: 60vh; overflow-y: auto;
+    font: 13px/1.5 system-ui, sans-serif; color: #fff;
+    background: rgba(0,0,0,0.55); padding: 10px 12px; border-radius: 8px;
+    display: none;
+  }
+  #panel label { display: block; margin-top: 6px; }
+  #panel input[type=range] { width: 100%; }
+  #panel input[type=text] { width: 100%; box-sizing: border-box; }
+  #panel .status { margin-top: 8px; color: #ffd97a; min-height: 1.2em; }
 </style>
 <script type="importmap">
 {
@@ -27,8 +55,16 @@
 </script>
 </head>
 <body>
-<div id="hud">cad-forge — drag to orbit · scroll to zoom · right-drag to pan</div>
+<div id="hud">cad-forge — drag to orbit · scroll to zoom · right-drag to pan · click a part</div>
 <div id="cut">Cutaway <input id="cutRange" type="range" min="0" max="100" value="0"></div>
+<div id="tools">
+  <button id="btnMeasure">Measure</button>
+  <button id="btnWalk">Walk</button>
+  <button id="btnParams">Edit</button>
+  <a id="btnAr" href="/viewer/ar.html"><button type="button">AR</button></a>
+</div>
+<div id="info"></div>
+<div id="panel"><div id="panelBody"></div><div class="status" id="buildStatus"></div></div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -530,37 +566,300 @@ function applyMaterials(root, mats) {
 }
 
 let model = null;
+let modelBox = new THREE.Box3();
+let modelCenter = new THREE.Vector3();
+let modelRadius = 1;
+let cutRange = document.getElementById('cutRange');
 
-new GLTFLoader().load(modelUrl, (gltf) => {
-  model = gltf.scene;
+function onModelLoaded(gltfScene) {
+  if (model) {
+    scene.remove(model);
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.geometry.dispose();
+        if (o.material && o.material.dispose) o.material.dispose();
+      }
+    });
+    clearSelection();
+    clearMeasure();
+  }
+  model = gltfScene;
   scene.add(model);
   model.traverse((o) => {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
   });
   applyMaterials(model, materials);
-  const box = new THREE.Box3().setFromObject(model);
-  const center = box.getCenter(new THREE.Vector3());
-  const radius = box.getSize(new THREE.Vector3()).length() / 2;
+  modelBox = new THREE.Box3().setFromObject(model);
+  modelBox.getCenter(modelCenter);
+  modelRadius = modelBox.getSize(new THREE.Vector3()).length() / 2;
   if (ssaoPass) {
-    ssaoPass.kernelRadius = Math.max(0.25, radius * 0.05);
+    ssaoPass.kernelRadius = Math.max(0.25, modelRadius * 0.05);
     ssaoPass.minDistance = 0.0008;
-    ssaoPass.maxDistance = Math.max(0.05, radius * 0.04);
+    ssaoPass.maxDistance = Math.max(0.05, modelRadius * 0.04);
   }
-  addEnvironment(scene, envCfg, box, ground);
-  const minX = box.min.x, maxX = box.max.x;
-  const cutRange = document.getElementById('cutRange');
-  cutRange.addEventListener('input', () => {
+  addEnvironment(scene, envCfg, modelBox, ground);
+  const minX = modelBox.min.x, maxX = modelBox.max.x;
+  cutRange.oninput = () => {
     const t = cutRange.value / 100;
     cutPlane.constant = maxX - t * (maxX - minX);
-  });
+  };
   cutPlane.constant = maxX;
-  controls.target.copy(center);
-  const dist = radius * 2.4;
-  camera.position.set(center.x + dist * 0.7, center.y + dist * 0.5, center.z + dist * 0.7);
+  controls.target.copy(modelCenter);
+  controls.update();
+}
+
+new GLTFLoader().load(modelUrl, (gltf) => {
+  onModelLoaded(gltf.scene);
+  const dist = modelRadius * 2.4;
+  camera.position.set(modelCenter.x + dist * 0.7, modelCenter.y + dist * 0.5, modelCenter.z + dist * 0.7);
   controls.update();
 }, undefined, (err) => {
   document.getElementById('hud').textContent = 'Failed to load model: ' + modelUrl;
   console.error(err);
+});
+
+function partOf(obj) {
+  let node = obj;
+  while (node && !node.name) node = node.parent;
+  return node;
+}
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const selectionBox = new THREE.Box3Helper(new THREE.Box3(), 0xffcc44);
+selectionBox.visible = false;
+scene.add(selectionBox);
+const info = document.getElementById('info');
+
+function clearSelection() {
+  selectionBox.visible = false;
+  info.style.display = 'none';
+}
+
+function selectPart(obj) {
+  const node = partOf(obj);
+  if (!node) { clearSelection(); return; }
+  const box = new THREE.Box3().setFromObject(node);
+  selectionBox.box.copy(box);
+  selectionBox.visible = true;
+  const size = box.getSize(new THREE.Vector3());
+  const mat = materials && materials[node.name];
+  const color = mat ? mat.color : '';
+  info.textContent = `${node.name}\n${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} m`
+    + (color ? `\ncolor ${color}` : '');
+  info.style.display = 'block';
+}
+
+const measureState = { on: false, pts: [], markers: [], line: null };
+const measureGroup = new THREE.Group();
+scene.add(measureGroup);
+const markerGeo = new THREE.SphereGeometry(1, 12, 8);
+const markerMat = new THREE.MeshBasicMaterial({ color: 0xff5533 });
+
+function clearMeasure() {
+  for (const m of measureState.markers) measureGroup.remove(m);
+  measureState.markers = [];
+  if (measureState.line) { measureGroup.remove(measureState.line); measureState.line = null; }
+  measureState.pts = [];
+}
+
+function updateMeasureLabel() {
+  if (measureState.pts.length < 2) return;
+  const d = measureState.pts[0].distanceTo(measureState.pts[1]);
+  info.textContent = `measure\n${d.toFixed(2)} m`;
+  info.style.display = 'block';
+}
+
+function addMeasurePoint(point) {
+  const marker = new THREE.Mesh(markerGeo, markerMat);
+  marker.scale.setScalar(Math.max(0.03, modelRadius * 0.012));
+  marker.position.copy(point);
+  measureGroup.add(marker);
+  measureState.markers.push(marker);
+  measureState.pts.push(point.clone());
+  if (measureState.pts.length > 2) {
+    clearMeasure();
+    addMeasurePoint(point);
+    return;
+  }
+  if (measureState.pts.length === 2) {
+    const geom = new THREE.BufferGeometry().setFromPoints(measureState.pts);
+    measureState.line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color: 0xff5533 }));
+    measureGroup.add(measureState.line);
+    updateMeasureLabel();
+  }
+}
+
+let downPos = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  downPos = [e.clientX, e.clientY];
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downPos || Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 4) return;
+  downPos = null;
+  if (walk.on) return;
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  if (!model) return;
+  const hits = raycaster.intersectObject(model, true);
+  if (measureState.on) {
+    if (hits.length) addMeasurePoint(hits[0].point);
+    return;
+  }
+  if (hits.length) selectPart(hits[0].object);
+  else clearSelection();
+});
+
+const btnMeasure = document.getElementById('btnMeasure');
+btnMeasure.addEventListener('click', () => {
+  measureState.on = !measureState.on;
+  btnMeasure.classList.toggle('active', measureState.on);
+  clearMeasure();
+  if (measureState.on) {
+    info.textContent = 'measure: click two points';
+    info.style.display = 'block';
+  } else {
+    info.style.display = 'none';
+  }
+});
+
+const walk = { on: false, yaw: 0, pitch: 0, keys: {} };
+const btnWalk = document.getElementById('btnWalk');
+
+function exitWalk() {
+  walk.on = false;
+  walk.keys = {};
+  btnWalk.classList.remove('active');
+  controls.enabled = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+btnWalk.addEventListener('click', () => {
+  if (walk.on) { exitWalk(); return; }
+  walk.on = true;
+  btnWalk.classList.add('active');
+  controls.enabled = false;
+  camera.position.set(modelCenter.x, 1.65, modelCenter.z + modelRadius * 1.2);
+  walk.yaw = Math.PI;
+  walk.pitch = 0;
+  renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && walk.on) exitWalk();
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!walk.on || !document.pointerLockElement) return;
+  walk.yaw -= e.movementX * 0.0022;
+  walk.pitch = Math.max(-1.4, Math.min(1.4, walk.pitch - e.movementY * 0.0022));
+});
+
+document.addEventListener('keydown', (e) => { walk.keys[e.code] = true; });
+document.addEventListener('keyup', (e) => { walk.keys[e.code] = false; });
+
+const walkDir = new THREE.Vector3();
+const walkRight = new THREE.Vector3();
+
+function updateWalk(dt) {
+  if (!walk.on) return;
+  camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ');
+  const speed = (walk.keys.ShiftLeft ? 7.0 : 3.5) * dt;
+  walkDir.set(0, 0, 0);
+  if (walk.keys.KeyW || walk.keys.ArrowUp) walkDir.z -= 1;
+  if (walk.keys.KeyS || walk.keys.ArrowDown) walkDir.z += 1;
+  if (walk.keys.KeyA || walk.keys.ArrowLeft) walkDir.x -= 1;
+  if (walk.keys.KeyD || walk.keys.ArrowRight) walkDir.x += 1;
+  if (walkDir.lengthSq() > 0) {
+    walkDir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), walk.yaw);
+    camera.position.addScaledVector(walkDir, speed);
+    camera.position.y = 1.65;
+    camera.position.clampScalar(-90, 90);
+  }
+}
+
+const panel = document.getElementById('panel');
+const panelBody = document.getElementById('panelBody');
+const buildStatus = document.getElementById('buildStatus');
+const btnParams = document.getElementById('btnParams');
+const presetName = params.get('preset') || 'default';
+let paramValues = {};
+let rebuildTimer = null;
+
+function scheduleRebuild() {
+  clearTimeout(rebuildTimer);
+  buildStatus.textContent = 'rebuilding…';
+  rebuildTimer = setTimeout(async () => {
+    try {
+      const resp = await fetch('/api/build', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preset: presetName, params: paramValues }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        buildStatus.textContent = data.error || 'rebuild failed';
+        return;
+      }
+      const gltf = await new Promise((resolve, reject) => {
+        new GLTFLoader().load(data.model_url, resolve, undefined, reject);
+      });
+      onModelLoaded(gltf.scene);
+      buildStatus.textContent = 'done';
+      setTimeout(() => { if (buildStatus.textContent === 'done') buildStatus.textContent = ''; }, 1500);
+    } catch (err) {
+      buildStatus.textContent = 'rebuild failed: ' + err;
+    }
+  }, 400);
+}
+
+btnParams.addEventListener('click', async () => {
+  const show = panel.style.display !== 'block';
+  panel.style.display = show ? 'block' : 'none';
+  btnParams.classList.toggle('active', show);
+  if (!show || panelBody.dataset.loaded === presetName) return;
+  try {
+    const resp = await fetch('/api/design?preset=' + encodeURIComponent(presetName));
+    const data = await resp.json();
+    if (!resp.ok) {
+      panelBody.textContent = data.error || 'failed to load params';
+      return;
+    }
+    panelBody.textContent = '';
+    for (const [name, meta] of Object.entries(data.params)) {
+      paramValues[name] = meta.default;
+      const label = document.createElement('label');
+      label.textContent = name;
+      panelBody.appendChild(label);
+      const input = document.createElement('input');
+      if (meta.type === 'number') {
+        input.type = 'range';
+        input.min = meta.min;
+        input.max = meta.max;
+        input.step = meta.step;
+        input.value = meta.default;
+        const readout = document.createElement('span');
+        readout.textContent = ' ' + meta.default;
+        input.addEventListener('input', () => {
+          readout.textContent = ' ' + input.value;
+        });
+        label.appendChild(readout);
+      } else {
+        input.type = 'text';
+        input.value = meta.default;
+      }
+      input.dataset.param = name;
+      input.addEventListener('change', () => {
+        paramValues[name] = meta.type === 'number' ? parseFloat(input.value) : input.value;
+        scheduleRebuild();
+      });
+      label.appendChild(input);
+    }
+    panelBody.dataset.loaded = presetName;
+  } catch (err) {
+    panelBody.textContent = 'live editing needs `python app.py view`';
+  }
 });
 
 addEventListener('resize', () => {
@@ -570,8 +869,12 @@ addEventListener('resize', () => {
   if (composer) composer.setSize(innerWidth, innerHeight);
 });
 
+let lastTime = performance.now();
 renderer.setAnimationLoop(() => {
-  controls.update();
+  const now = performance.now();
+  updateWalk(Math.min(0.05, (now - lastTime) / 1000));
+  lastTime = now;
+  if (controls.enabled) controls.update();
   if (composer) composer.render();
   else renderer.render(scene, camera);
 });
