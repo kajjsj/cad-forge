@@ -73,7 +73,10 @@ $checks = @(
     "Backend\Core\voice_bridge.py",
     "Backend\Core\runtime.py",
     "Backend\Core\bootstrap.py",
-    "Backend\Tools\workshop.py"
+    "Backend\Tools\workshop.py",
+    "Backend\Tools\cad_engine.py",
+    "Backend\Tools\blender_bridge.py",
+    "Backend\Tools\blender_3d_builder.py"
 )
 $missing = @($checks | Where-Object { -not (Test-Path (Join-Path $Root $_)) })
 
