@@ -1,4 +1,0 @@
-cadquery>=2.4
-trimesh>=4.0
-numpy
-playwright>=1.40
